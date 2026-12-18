@@ -1,0 +1,296 @@
+// Cơ sở dữ liệu của web hi english! (PostgreSQL trên Neon)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // chuỗi kết nối pooled của Neon
+  directUrl = env("DIRECT_URL")   // chuỗi kết nối trực tiếp (unpooled) của Neon
+}
+
+enum Role {
+  USER    // người dùng thường: chỉ dùng nội dung công khai
+  STUDENT // học sinh: dùng thêm nội dung "chỉ học sinh", được giao task
+  ADMIN
+}
+
+enum Skill {
+  READING
+  LISTENING
+  WRITING
+  SPEAKING
+}
+
+enum TestKind {
+  PRACTICE // bài luyện nhỏ theo dạng câu hỏi
+  MOCK     // đề IELTS đầy đủ
+}
+
+enum AttemptStatus {
+  SUBMITTED // đã nộp, chờ chấm (Writing/Speaking)
+  GRADED    // đã có điểm
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  startBand     Float?
+  targetBand    Float?
+  roadmapStart  DateTime? // ngày bắt đầu học
+  examDate      DateTime? // ngày thi đã đặt
+  roadmapDone   String[]  @default([]) // các ô đã tích, dạng "w1-d1"
+  emailReminders Boolean  @default(true) // nhận email nhắc học
+  createdAt     DateTime  @default(now())
+  lastActiveAt  DateTime?
+
+  attempts      Attempt[]      @relation("StudentAttempts")
+  graded        Attempt[]      @relation("GraderAttempts")
+  wordProgress  WordProgress[]
+  mistakes      Mistake[]
+  personalWords PersonalWord[]
+  activityDays  ActivityDay[]
+  assignments   Assignment[]   @relation("AssignmentStudent")
+  assignmentDone AssignmentDone[]
+  files         FileAsset[]
+}
+
+model VocabSet {
+  id          String   @id @default(cuid())
+  title       String
+  topic       String
+  level       String   // ví dụ: "Band 4.5", "Band 5.5", "B1", "B2"
+  exam        String   @default("GENERAL") // GENERAL = từ vựng chung
+  description String?
+  visibility  String   @default("PUBLIC") // PUBLIC = ai cũng dùng, STUDENTS = chỉ học sinh, SELECTED = chỉ học sinh được chỉ định
+  allowedUserIds String[] @default([])     // dùng khi visibility = SELECTED
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  words       Word[]
+  assignments Assignment[]
+}
+
+model Word {
+  id           String   @id @default(cuid())
+  setId        String
+  set          VocabSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  word         String
+  ipa          String?
+  pos          String?  // từ loại
+  meaningVi    String
+  definition   String?
+  example      String?
+  collocations String?
+  synonyms     String?
+  wordFamily   String?
+  imageUrl     String?
+  order        Int      @default(0)
+  progress     WordProgress[]
+}
+
+model WordProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  wordId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  box       Int      @default(0) // hộp Leitner 0-5, càng cao càng thuộc
+  dueAt     DateTime @default(now())
+  correct   Int      @default(0)
+  wrong     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, wordId])
+}
+
+model PersonalWord {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      String
+  meaning   String
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model GrammarLesson {
+  id          String   @id @default(cuid())
+  title       String
+  topic       String
+  level       String
+  content     String   // Markdown
+  commonErrors String?
+  videoUrl    String?
+  exercises   Json     @default("[]") // danh sách câu hỏi (xem lib/questions.ts)
+  visibility  String   @default("PUBLIC")
+  allowedUserIds String[] @default([])
+  published   Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  attempts    Attempt[]
+  assignments Assignment[]
+}
+
+model Test {
+  id           String   @id @default(cuid())
+  title        String
+  exam         String   @default("GENERAL") // GENERAL = bài luyện chung, hoặc IELTS, TOEIC, VSTEP...
+  skill        Skill
+  kind         TestKind @default(PRACTICE)
+  questionType String?  // ví dụ: "True/False/Not Given", "Task 1 - Line graph"
+  instructions String?
+  passage      String?  // bài đọc / transcript / đề Writing / câu hỏi Speaking
+  audioUrl     String?
+  imageUrl     String?
+  timeLimit    Int?     // phút
+  questions    Json     @default("[]") // tất cả câu hỏi chấm tự động (gộp từ các part)
+  sections     Json     @default("[]") // các part/passage/task của đề (xem lib/sections.ts)
+  visibility   String   @default("PUBLIC")
+  allowedUserIds String[] @default([])
+  setId        String?  // thuộc bộ đề nào (nếu có)
+  set          TestSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
+  setOrder     Int      @default(0)
+  isPlacement  Boolean  @default(false) // bài kiểm tra đầu vào
+  sampleAnswer String?
+  tips         String?
+  published    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  attempts     Attempt[]
+  assignments  Assignment[]
+}
+
+// Bộ đề: gom 2–4 bài của các kỹ năng khác nhau thành 1 đề (vd: IELTS full test)
+model TestSet {
+  id             String   @id @default(cuid())
+  title          String
+  exam           String   @default("IELTS")
+  description    String?
+  kind           TestKind @default(MOCK)
+  visibility     String   @default("PUBLIC")
+  allowedUserIds String[] @default([])
+  published      Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  tests          Test[]
+  assignments    Assignment[]
+}
+
+model Attempt {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation("StudentAttempts", fields: [userId], references: [id], onDelete: Cascade)
+  testId          String?
+  test            Test?         @relation(fields: [testId], references: [id], onDelete: SetNull)
+  grammarLessonId String?
+  grammarLesson   GrammarLesson? @relation(fields: [grammarLessonId], references: [id], onDelete: SetNull)
+  skill           Skill?
+  mode            String?       // "practice" | "exam"
+  answers         Json?
+  score           Int?
+  total           Int?
+  band            Float?        // band IELTS (chỉ với đề IELTS)
+  grade           Float?        // điểm thang 10 (bài luyện chung, chứng chỉ khác, ngữ pháp)
+  essay           String?
+  audioUrl        String?
+  audioData       Bytes?
+  audioMime       String?
+  transcript      String?
+  responses       Json?         // bài làm từng part Writing/Speaking: [{sectionId, essay, audioUrl, transcript}]
+  attachments     Json?         // file học sinh tải lên: [{name, url, mime}]
+  links           Json?         // link học sinh gắn: ["https://drive..."]
+  criteria        Json?         // điểm 4 tiêu chí
+  feedback        String?
+  status          AttemptStatus @default(GRADED)
+  durationSec     Int?
+  gradedById      String?
+  gradedBy        User?         @relation("GraderAttempts", fields: [gradedById], references: [id], onDelete: SetNull)
+  gradedAt        DateTime?
+  createdAt       DateTime      @default(now())
+}
+
+model Mistake {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source        String
+  sourceUrl     String?
+  question      String
+  yourAnswer    String?
+  correctAnswer String
+  explanation   String?
+  resolved      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+model Assignment {
+  id              String         @id @default(cuid())
+  kind            String         @default("TEST") // TEST | SET | GRAMMAR | VOCAB | CUSTOM
+  title           String
+  note            String?
+  link            String?        // link tài liệu (Drive, Docs, YouTube...)
+  startAt         DateTime?      // ngày làm (hiện trên lộ trình)
+  dueAt           DateTime?
+  studentId       String?        // để trống = giao cho tất cả học sinh
+  student         User?          @relation("AssignmentStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  testId          String?
+  test            Test?          @relation(fields: [testId], references: [id], onDelete: Cascade)
+  grammarLessonId String?
+  grammarLesson   GrammarLesson? @relation(fields: [grammarLessonId], references: [id], onDelete: Cascade)
+  vocabSetId      String?
+  vocabSet        VocabSet?      @relation(fields: [vocabSetId], references: [id], onDelete: Cascade)
+  testSetId       String?
+  testSet         TestSet?       @relation(fields: [testSetId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now())
+  done            AssignmentDone[]
+}
+
+model AssignmentDone {
+  id           String     @id @default(cuid())
+  assignmentId String
+  userId       String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  doneAt       DateTime   @default(now())
+
+  @@unique([assignmentId, userId])
+}
+
+// File tải lên khi chưa cấu hình Cloudinary (lưu trong database, tối đa ~4MB/file)
+model FileAsset {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  name      String
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model ActivityDay {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // "2026-12-16" theo giờ Việt Nam
+
+  @@unique([userId, day])
+}
+
+model CommentTemplate {
+  id        String   @id @default(cuid())
+  text      String
+  createdAt DateTime @default(now())
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  html      String
+  status    String   // SENT | LOGGED (chưa cấu hình email, chỉ lưu lại) | FAILED
+  error     String?
+  createdAt DateTime @default(now())
+}

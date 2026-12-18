@@ -1,0 +1,179 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2, ChevronUp, ChevronDown, Save, ListPlus } from "lucide-react";
+import { saveTestJson, type TestInput } from "@/lib/actions/admin";
+import { parseQuestions, QTYPE_LABEL, QType } from "@/lib/questions";
+import type { Section } from "@/lib/sections";
+import { EXAMS } from "@/lib/exams";
+import VisibilityField from "./VisibilityField";
+import { UrlOrUpload, FilesAndLinks } from "./FilePicker";
+import QuestionHelp from "./QuestionHelp";
+
+const uid = () => "s" + Math.random().toString(36).slice(2, 8);
+
+const PART_NAME: Record<string, string> = { READING: "Passage", LISTENING: "Part", WRITING: "Task", SPEAKING: "Part" };
+
+export default function TestEditor({ initial, students, setTitle }: { initial: TestInput; students: { id: string; name: string }[]; setTitle?: string }) {
+  const router = useRouter();
+  const [t, setT] = useState<TestInput>(initial);
+  const [open, setOpen] = useState(0);
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const objective = t.skill === "READING" || t.skill === "LISTENING";
+  const set = (patch: Partial<TestInput>) => setT((x) => ({ ...x, ...patch }));
+  const setSec = (i: number, patch: Partial<Section>) => setT((x) => ({ ...x, sections: x.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
+  const addSec = () => {
+    const n = t.sections.length + 1;
+    setT((x) => ({ ...x, sections: [...x.sections, { id: uid(), title: `${PART_NAME[x.skill]} ${n}`, questionsText: "", files: [], links: [] }] }));
+    setOpen(t.sections.length);
+  };
+  const move = (i: number, d: number) => setT((x) => {
+    const a = [...x.sections]; const j = i + d;
+    if (j < 0 || j >= a.length) return x;
+    [a[i], a[j]] = [a[j], a[i]]; return { ...x, sections: a };
+  });
+
+  async function save() {
+    setBusy(true); setMsg({});
+    const r = await saveTestJson(t);
+    setMsg(r);
+    setBusy(false);
+    if (r.id && !t.id) router.replace(`/admin/tests/${r.id}`);
+    else router.refresh();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="card grid gap-3 md:grid-cols-4">
+        <div className="md:col-span-2"><label className="label">Tên đề / bài luyện</label><input value={t.title} onChange={(e) => set({ title: e.target.value })} className="input" placeholder="IELTS Listening Test 1" /></div>
+        <div><label className="label">Loại đề</label>
+          <select value={t.exam} onChange={(e) => set({ exam: e.target.value })} className="input">{EXAMS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}</select>
+        </div>
+        <div><label className="label">Kỹ năng</label>
+          <select value={t.skill} onChange={(e) => set({ skill: e.target.value })} className="input">
+            <option value="READING">Reading</option><option value="LISTENING">Listening</option><option value="WRITING">Writing</option><option value="SPEAKING">Speaking</option>
+          </select>
+        </div>
+        <div><label className="label">Dạng</label>
+          <select value={t.kind} onChange={(e) => set({ kind: e.target.value })} className="input"><option value="PRACTICE">Bài tập / luyện nhỏ</option><option value="MOCK">Đề thi thử (đầy đủ)</option></select>
+        </div>
+        <div><label className="label">Dạng câu hỏi (ghi chú)</label><input value={t.questionType ?? ""} onChange={(e) => set({ questionType: e.target.value })} className="input" placeholder="TFNG, Matching headings..." /></div>
+        <div><label className="label">Thời gian (phút)</label><input type="number" value={t.timeLimit ?? ""} onChange={(e) => set({ timeLimit: parseInt(e.target.value) || null })} className="input" /></div>
+        {t.setId ? (
+          <div className="md:col-span-2 text-sm"><div className="label">Ai được dùng</div><p className="rounded-lg bg-cloud p-2 text-denim">Theo bộ đề <b>{setTitle}</b> (đổi trong trang bộ đề)</p></div>
+        ) : (
+          <VisibilityField className="md:col-span-2" students={students} visibility={t.visibility} allowed={t.allowedUserIds} onChange={(v, a) => set({ visibility: v, allowedUserIds: a })} />
+        )}
+        <div className="md:col-span-2"><label className="label">Hướng dẫn chung</label><input value={t.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value })} className="input" /></div>
+        <div className="md:col-span-2"><label className="label">Mẹo làm bài (hiện trước khi làm)</label><input value={t.tips ?? ""} onChange={(e) => set({ tips: e.target.value })} className="input" /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set({ published: e.target.checked })} /> Hiển thị (bỏ tick = bản nháp)</label>
+        <label className="flex items-center gap-2 text-sm md:col-span-3"><input type="checkbox" checked={t.isPlacement} onChange={(e) => set({ isPlacement: e.target.checked })} /> Dùng làm <b>bài kiểm tra đầu vào</b> (học sinh chưa biết band sẽ làm bài này để ước tính band)</label>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <h2 className="h2">Các {PART_NAME[t.skill].toLowerCase()} trong đề ({t.sections.length})</h2>
+        <button type="button" onClick={addSec} className="btn-secondary btn-sm"><Plus size={14} />Thêm {PART_NAME[t.skill].toLowerCase()}</button>
+      </div>
+
+      {t.sections.map((s, i) => {
+        const parsed = parseQuestions(s.questionsText ?? "");
+        const count = parsed.questions.filter((q) => q.type !== "HEADER").length;
+        return (
+          <div key={s.id} className="card">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setOpen(open === i ? -1 : i)} className="flex-1 text-left font-bold">
+                {i + 1}. {s.title || `${PART_NAME[t.skill]} ${i + 1}`} {objective && <span className="badge ml-2">{count} câu</span>}
+              </button>
+              <button type="button" onClick={() => move(i, -1)} className="rounded p-1 hover:bg-cloud" title="Lên"><ChevronUp size={16} /></button>
+              <button type="button" onClick={() => move(i, 1)} className="rounded p-1 hover:bg-cloud" title="Xuống"><ChevronDown size={16} /></button>
+              <button type="button" onClick={() => { if (confirm("Xóa part này?")) setT((x) => ({ ...x, sections: x.sections.filter((_, j) => j !== i) })); }} className="rounded p-1 text-bad hover:bg-cloud" title="Xóa"><Trash2 size={16} /></button>
+            </div>
+            {open === i && (
+              <div className="mt-4 space-y-3">
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div><label className="label">Tên part</label><input value={s.title} onChange={(e) => setSec(i, { title: e.target.value })} className="input" /></div>
+                  <div><label className="label">Hướng dẫn part</label><input value={s.instructions ?? ""} onChange={(e) => setSec(i, { instructions: e.target.value })} className="input" placeholder="Questions 1–10: Complete the form..." /></div>
+                </div>
+                <div>
+                  <label className="label">{t.skill === "READING" ? "Bài đọc" : t.skill === "LISTENING" ? "Transcript (học sinh xem sau khi nộp; không có audio thì máy đọc)" : t.skill === "WRITING" ? "Đề bài" : "Câu hỏi / cue card"}</label>
+                  <textarea value={s.passage ?? ""} onChange={(e) => setSec(i, { passage: e.target.value })} rows={8} className="input text-sm" />
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <UrlOrUpload label="Audio (Listening)" value={s.audioUrl ?? ""} onChange={(v) => setSec(i, { audioUrl: v })} accept="audio/*" />
+                  <UrlOrUpload label="Ảnh (biểu đồ, bản đồ...)" value={s.imageUrl ?? ""} onChange={(v) => setSec(i, { imageUrl: v })} accept="image/*" />
+                </div>
+                <div>
+                  <label className="label">File / link đính kèm thêm</label>
+                  <FilesAndLinks files={s.files ?? []} links={s.links ?? []} onFiles={(f) => setSec(i, { files: f })} onLinks={(l) => setSec(i, { links: l })} />
+                </div>
+                {objective ? (
+                  <div className="space-y-2">
+                    <label className="label">Câu hỏi và đáp án (chấm tự động)</label>
+                    <QuestionBuilder onAdd={(line) => setSec(i, { questionsText: ((s.questionsText ?? "").trimEnd() + "\n" + line).trimStart() })} />
+                    <QuestionHelp />
+                    <textarea value={s.questionsText ?? ""} onChange={(e) => setSec(i, { questionsText: e.target.value })} rows={10} className="input font-mono text-xs" placeholder={"# Questions 1-3\nTFNG | The museum opened in 1990. | | FALSE | Đoạn B nói 1985"} />
+                    {parsed.errors.length > 0 ? <pre className="whitespace-pre-wrap rounded-lg bg-bad/10 p-2 text-xs text-bad">{parsed.errors.join("\n")}</pre> : <p className="text-xs text-ok">✓ {count} câu hợp lệ</p>}
+                  </div>
+                ) : (
+                  <div><label className="label">Bài mẫu của part này (học sinh xem sau khi nộp)</label><textarea value={s.sampleAnswer ?? ""} onChange={(e) => setSec(i, { sampleAnswer: e.target.value })} rows={5} className="input text-sm" /></div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {msg.error && <pre className="whitespace-pre-wrap rounded-lg bg-bad/10 p-3 text-sm text-bad">{msg.error}</pre>}
+      {msg.ok && <p className="rounded-lg bg-ok/10 p-3 text-sm text-ok">✓ {msg.ok}</p>}
+      <div className="sticky bottom-3 z-10 flex justify-end">
+        <button type="button" onClick={save} disabled={busy} className="btn shadow-lg"><Save size={16} />{busy ? "Đang lưu..." : "Lưu đề"}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Form nhỏ để thêm 1 câu hỏi mà không cần nhớ cú pháp */
+function QuestionBuilder({ onAdd }: { onAdd: (line: string) => void }) {
+  const [type, setType] = useState<QType>("MCQ");
+  const [prompt, setPrompt] = useState("");
+  const [opts, setOpts] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [expl, setExpl] = useState("");
+  const needOpts = type === "MCQ" || type === "MATCH";
+  function add() {
+    if (type === "HEADER") { if (prompt) onAdd(`# ${prompt}`); setPrompt(""); return; }
+    if (!prompt && type !== "GAP") return;
+    if (!answer) { alert("Chưa nhập đáp án đúng"); return; }
+    const o = needOpts ? opts.split("\n").map((x) => x.trim()).filter(Boolean).map((x, k) => (/^[A-Za-z]{1,4}[.)]\s|^[ivxlIVXL]{1,6}[.)]\s/.test(x) ? x : `${String.fromCharCode(65 + k)}. ${x}`)).join("; ") : "";
+    onAdd([type, prompt.replace(/\|/g, "/"), o, answer.replace(/\|/g, "/"), expl.replace(/\|/g, "/")].join(" | "));
+    setPrompt(""); setOpts(""); setAnswer(""); setExpl("");
+  }
+  return (
+    <details className="rounded-xl bg-powder/50 p-3">
+      <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><ListPlus size={16} />Thêm câu hỏi bằng form (không cần nhớ cú pháp)</summary>
+      <div className="mt-3 grid gap-2 md:grid-cols-2">
+        <div><label className="label">Loại câu</label>
+          <select value={type} onChange={(e) => setType(e.target.value as QType)} className="input">
+            {Object.entries(QTYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div><label className="label">{type === "HEADER" ? "Tiêu đề nhóm" : "Câu hỏi"}</label><input value={prompt} onChange={(e) => setPrompt(e.target.value)} className="input" placeholder={type === "GAP" ? "The library opens at ____ a.m." : ""} /></div>
+        {needOpts && <div className="md:col-span-2"><label className="label">Các lựa chọn (mỗi dòng 1 lựa chọn)</label><textarea value={opts} onChange={(e) => setOpts(e.target.value)} rows={3} className="input text-sm" placeholder={"to compare\nto explain\nto criticise"} /></div>}
+        {type !== "HEADER" && (
+          <>
+            <div><label className="label">Đáp án đúng</label>
+              {type === "TFNG" || type === "YNNG" ? (
+                <select value={answer} onChange={(e) => setAnswer(e.target.value)} className="input"><option value="">— chọn —</option>{(type === "TFNG" ? ["TRUE", "FALSE", "NOT GIVEN"] : ["YES", "NO", "NOT GIVEN"]).map((x) => <option key={x}>{x}</option>)}</select>
+              ) : (
+                <input value={answer} onChange={(e) => setAnswer(e.target.value)} className="input" placeholder={needOpts ? "Chữ cái đáp án, vd: B" : "Nhiều đáp án chấp nhận: 7/seven"} />
+              )}
+            </div>
+            <div><label className="label">Giải thích (hiện cho học sinh sau khi nộp)</label><input value={expl} onChange={(e) => setExpl(e.target.value)} className="input" placeholder="Đoạn B, dòng 3: ..." /></div>
+          </>
+        )}
+      </div>
+      <button type="button" onClick={add} className="btn btn-sm mt-3"><Plus size={14} />Thêm vào danh sách câu hỏi</button>
+    </details>
+  );
+}
