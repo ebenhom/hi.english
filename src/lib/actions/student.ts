@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser, touchActivity, getSessionUser } from "@/lib/session";
 import { canSee } from "@/lib/access";
+import { getAssignmentsFor } from "@/lib/stats";
 import { placementBand } from "@/lib/goals";
 import { gradeAnswers, answerLabel, Question } from "@/lib/questions";
 import { rawToBand } from "@/lib/band";
@@ -22,6 +23,7 @@ export async function reviewWord(wordId: string, correct: boolean) {
     create: { userId: u.id, wordId, box, dueAt, correct: correct ? 1 : 0, wrong: correct ? 0 : 1 },
   });
   await touchActivity(u.id);
+  await checkVocabAssignments(u.id, wordId);
   return { box };
 }
 
@@ -113,7 +115,8 @@ async function markAssignmentsDone(userId: string, testId?: string, grammarLesso
   }
 }
 
-export type Response = { sectionId: string; essay?: string; audioUrl?: string; transcript?: string };
+export type ResponseItem = { question: string; audioUrl?: string; transcript?: string };
+export type Response = { sectionId: string; essay?: string; audioUrl?: string; transcript?: string; items?: ResponseItem[] };
 
 /** Nộp bài Writing hoặc Speaking để giáo viên chấm: làm trên web, tải file lên và/hoặc gắn link */
 export async function submitProductive(input: {
@@ -123,7 +126,9 @@ export async function submitProductive(input: {
   if (!u) return { error: "Hãy đăng nhập để nộp bài cho giáo viên chấm." };
   const t = await prisma.test.findUnique({ where: { id: input.testId } });
   if (!t || !canSee(t, u)) return { error: "Không tìm thấy đề" };
-  const responses = input.responses.filter((r) => r.essay?.trim() || r.audioUrl);
+  const responses = input.responses
+    .map((r) => ({ ...r, items: r.items?.filter((x) => x.audioUrl) }))
+    .filter((r) => r.essay?.trim() || r.audioUrl || r.items?.length);
   if (!responses.length && !input.attachments.length && !input.links.length) return { error: "Bài nộp đang trống: hãy viết/ghi âm, tải file lên hoặc gắn link." };
   const first = responses[0];
   const attempt = await prisma.attempt.create({
@@ -143,17 +148,36 @@ export async function submitProductive(input: {
   return { attemptId: attempt.id };
 }
 
-/** Học sinh tự tích hoàn thành task (việc khác, bộ từ vựng) */
-export async function toggleAssignmentDone(assignmentId: string) {
+/** Nộp bài cho task "việc khác": ghi chú, file hoặc link. Nộp xong task tự hoàn thành. */
+export async function submitTaskWork(assignmentId: string, input: { note: string; files: { name: string; url: string; mime?: string }[]; links: string[] }) {
   const u = await requireUser();
-  const ex = await prisma.assignmentDone.findUnique({ where: { assignmentId_userId: { assignmentId, userId: u.id } } });
-  if (ex) await prisma.assignmentDone.delete({ where: { id: ex.id } });
-  else {
-    await prisma.assignmentDone.create({ data: { assignmentId, userId: u.id } });
-    await touchActivity(u.id);
-  }
+  const a = (await getAssignmentsFor(u.id)).find((x) => x.id === assignmentId);
+  if (!a) return { error: "Không tìm thấy task" };
+  const note = input.note.trim();
+  if (!note && !input.files.length && !input.links.length) return { error: "Hãy viết vài dòng, tải file hoặc gắn link để nộp." };
+  const data = { note: note || null, files: input.files as any, links: input.links as any, byAdmin: false, doneAt: new Date() };
+  await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId, userId: u.id } }, update: data, create: { assignmentId, userId: u.id, ...data } });
+  await touchActivity(u.id);
   revalidatePath("/roadmap");
   revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+/** Học xong bộ từ được giao (ôn đủ mọi từ sau ngày giao) thì task tự hoàn thành */
+async function checkVocabAssignments(userId: string, wordId: string) {
+  const w = await prisma.word.findUnique({ where: { id: wordId }, select: { setId: true } });
+  if (!w) return;
+  const tasks = await prisma.assignment.findMany({
+    where: { vocabSetId: w.setId, OR: [{ studentId: userId }, { studentId: null }], done: { none: { userId } } },
+    select: { id: true, createdAt: true },
+  });
+  if (!tasks.length) return;
+  const words = await prisma.word.findMany({ where: { setId: w.setId }, select: { id: true } });
+  const progress = await prisma.wordProgress.findMany({ where: { userId, wordId: { in: words.map((x) => x.id) } }, select: { updatedAt: true } });
+  for (const t of tasks) {
+    const reviewed = progress.filter((p) => p.updatedAt >= t.createdAt).length;
+    if (reviewed >= words.length) await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId: t.id, userId } }, update: {}, create: { assignmentId: t.id, userId } });
+  }
 }
 
 /** Lưu mục tiêu: band hiện tại, band mục tiêu, ngày bắt đầu, ngày thi */

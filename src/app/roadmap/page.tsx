@@ -38,7 +38,7 @@ export default async function Roadmap({ searchParams }: { searchParams: Promise<
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="h1">Lộ trình của bạn</h1>
-          <p className="muted">Lộ trình là các task giáo viên giao. Bài luyện và ngữ pháp tự đánh dấu xong khi bạn nộp bài; việc khác thì bạn tự tích.</p>
+          <p className="muted">Lộ trình là các task giáo viên giao. Task tự đánh dấu xong khi bạn làm xong: bài luyện và ngữ pháp khi nộp bài, bộ từ khi học hết các từ, việc khác khi bạn bấm "Nộp bài" (ghi chú, file hoặc link).</p>
         </div>
         <Link href="/goals" className="btn-secondary">Mục tiêu và ngày thi</Link>
       </div>

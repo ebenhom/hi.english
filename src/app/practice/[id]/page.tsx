@@ -7,6 +7,7 @@ import { canSee } from "@/lib/access";
 import { getSections } from "@/lib/sections";
 import TestRunner from "@/components/TestRunner";
 import ProductiveRunner from "@/components/ProductiveRunner";
+import { loadProgress } from "@/lib/progress-server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,15 +20,16 @@ export default async function TakeTest({ params }: { params: Promise<{ id: strin
   if (!canSee(t, u)) {
     return <StudentsOnly />;
   }
+  const saved = await loadProgress(u?.id, `test:${t.id}`);
   const base = { id: t.id, title: t.title, exam: t.exam, skill: t.skill, instructions: t.instructions, timeLimit: t.timeLimit, tips: t.tips, sections: getSections(t) };
   return (
     <div className="space-y-4">
       {set ? <Link href={`/practice/set/${set.id}`} className="link text-sm">← Bộ đề: {set.title}</Link> : <Link href="/practice" className="link text-sm">← Luyện tập</Link>}
       {!u && <p className="rounded-lg bg-powder/60 p-3 text-sm">Bạn đang làm bài với tư cách khách: vẫn được chấm điểm nhưng kết quả không được lưu. <Link href="/login" className="link">Đăng nhập</Link></p>}
       {t.skill === "READING" || t.skill === "LISTENING" ? (
-        <TestRunner test={{ ...base, isPlacement: t.isPlacement }} loggedIn={!!u} />
+        <TestRunner test={{ ...base, isPlacement: t.isPlacement }} loggedIn={!!u} saved={saved} />
       ) : (
-        <ProductiveRunner test={{ ...base, sampleAnswer: t.sampleAnswer, questionType: t.questionType }} loggedIn={!!u} />
+        <ProductiveRunner test={{ ...base, sampleAnswer: t.sampleAnswer, questionType: t.questionType }} loggedIn={!!u} saved={saved} />
       )}
     </div>
   );

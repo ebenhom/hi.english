@@ -3,6 +3,11 @@ import { List, Layers, CircleCheck, Puzzle, Headphones, PenLine, Mic, Volume2, T
 import { useEffect, useMemo, useRef, useState } from "react";
 import { reviewWord } from "@/lib/actions/student";
 import SpeakButton, { speak } from "./SpeakButton";
+import ResumePrompt from "./ResumePrompt";
+import { useProgress, type Saved } from "./useProgress";
+
+type FlashState = { order: string[]; i: number; ok: number; no: number };
+type VProg = { mode: string; flash?: FlashState };
 
 type W = {
   id: string; word: string; ipa: string | null; pos: string | null; meaningVi: string; definition: string | null;
@@ -23,8 +28,12 @@ type Mode = (typeof MODES)[number][0];
 function shuffle<T>(a: T[]) { return [...a].sort(() => Math.random() - 0.5); }
 const BOX_LABEL = ["Mới", "Đang học", "Đang học", "Đã thuộc", "Đã thuộc", "Thành thạo"];
 
-export default function VocabStudy({ words, boxes }: { words: W[]; boxes: Record<string, number> }) {
-  const [mode, setMode] = useState<Mode>("flash");
+export default function VocabStudy({ words, boxes, setId, loggedIn = false, saved = null }: { words: W[]; boxes: Record<string, number>; setId?: string; loggedIn?: boolean; saved?: Saved<VProg> }) {
+  const prog = useProgress<VProg>(`vocab:${setId ?? "x"}`, loggedIn, saved);
+  const [mode, setModeRaw] = useState<Mode>((saved?.data?.mode as Mode) ?? "flash");
+  const [flashInit, setFlashInit] = useState<FlashState | null | undefined>(undefined); // undefined = chưa hỏi
+  const savedFlash = prog.saved?.data?.flash;
+  const setMode = (m: Mode) => { setModeRaw(m); if (setId) prog.save({ mode: m, flash: prog.saved?.data?.flash }); };
   const [box, setBox] = useState(boxes);
   // các bài tập xáo trộn ngẫu nhiên → chỉ hiển thị sau khi tải xong trên trình duyệt
   const [mounted, setMounted] = useState(false);
@@ -34,7 +43,7 @@ export default function VocabStudy({ words, boxes }: { words: W[]; boxes: Record
     setBox((b) => ({ ...b, [id]: r.box }));
   }
   if (!words.length) return <p className="muted">Bộ từ chưa có từ nào.</p>;
-  if (!mounted) return <div className="card muted">Đang tải...</div>;
+  if (!mounted || !prog.ready) return <div className="card muted">Đang tải...</div>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -43,7 +52,12 @@ export default function VocabStudy({ words, boxes }: { words: W[]; boxes: Record
         ))}
       </div>
       {mode === "list" && <ListMode words={words} box={box} />}
-      {mode === "flash" && <Flashcards words={words} mark={mark} />}
+      {mode === "flash" && (
+        savedFlash && savedFlash.i > 0 && savedFlash.i < savedFlash.order.length && flashInit === undefined && prog.saved
+          ? <ResumePrompt summary={`Đang học dở thẻ ${savedFlash.i + 1}/${savedFlash.order.length}`} updatedAt={prog.saved.updatedAt}
+              onResume={() => setFlashInit(savedFlash)} onRestart={() => setFlashInit(null)} />
+          : <Flashcards words={words} mark={mark} init={flashInit ?? null} onState={(f) => { if (setId) prog.save({ mode: "flash", flash: f }); }} />
+      )}
       {mode === "quiz" && <Quiz words={words} mark={mark} />}
       {mode === "match" && <Match words={words} />}
       {mode === "listen" && <Typing words={words} mark={mark} kind="listen" />}
@@ -86,11 +100,15 @@ function ListMode({ words, box }: { words: W[]; box: Record<string, number> }) {
   );
 }
 
-function Flashcards({ words, mark }: { words: W[]; mark: (id: string, ok: boolean) => Promise<void> }) {
-  const [deck, setDeck] = useState(() => shuffle(words));
-  const [i, setI] = useState(0);
+function Flashcards({ words, mark, init, onState }: { words: W[]; mark: (id: string, ok: boolean) => Promise<void>; init: FlashState | null; onState: (f: FlashState) => void }) {
+  const [deck, setDeck] = useState(() => {
+    if (init) { const byId = Object.fromEntries(words.map((w) => [w.id, w])); const d = init.order.map((id) => byId[id]).filter(Boolean); if (d.length) return d; }
+    return shuffle(words);
+  });
+  const [i, setI] = useState(init?.i ?? 0);
   const [flipped, setFlipped] = useState(false);
-  const [stats, setStats] = useState({ ok: 0, no: 0 });
+  const [stats, setStats] = useState({ ok: init?.ok ?? 0, no: init?.no ?? 0 });
+  useEffect(() => { onState({ order: deck.map((x) => x.id), i, ok: stats.ok, no: stats.no }); }, [i, deck]); // eslint-disable-line
   const w = deck[i];
   useEffect(() => { if (w && !flipped) speak(w.word); }, [i]); // eslint-disable-line
   if (!w) return (

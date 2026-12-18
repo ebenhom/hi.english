@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "./db";
 import { avg, roundIelts } from "./band";
 import { vnDay } from "./session";
@@ -63,7 +64,9 @@ export async function getLeaderboard() {
     .sort((a, b) => b.xp - a.xp);
 }
 
-export async function getAssignmentsFor(userId: string) {
+export const getAssignmentsFor = cache(getAssignmentsForRaw);
+
+async function getAssignmentsForRaw(userId: string) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   // task "giao cho tất cả" chỉ dành cho học sinh, không dành cho người dùng thường
   const where = u?.role === "USER" ? { studentId: userId } : { OR: [{ studentId: null }, { studentId: userId }] };
@@ -73,7 +76,7 @@ export async function getAssignmentsFor(userId: string) {
     include: {
       test: { select: { id: true, title: true, skill: true } }, grammarLesson: { select: { id: true, title: true } }, vocabSet: { select: { id: true, title: true } },
       testSet: { select: { id: true, title: true, tests: { select: { id: true } } } },
-      done: { where: { userId }, select: { doneAt: true } },
+      done: { where: { userId }, select: { doneAt: true, note: true, files: true, links: true, byAdmin: true } },
     },
   });
   const attempts = await prisma.attempt.findMany({ where: { userId }, select: { testId: true, grammarLessonId: true, createdAt: true } });
@@ -87,8 +90,10 @@ export async function getAssignmentsFor(userId: string) {
           : false;
     const done = auto || a.done.length > 0;
     const href = a.test ? `/practice/${a.test.id}` : a.testSet ? `/practice/set/${a.testSet.id}` : a.grammarLesson ? `/grammar/${a.grammarLesson.id}` : a.vocabSet ? `/vocab/${a.vocabSet.id}` : a.link || "";
-    // task tự làm (việc khác, bộ từ) thì học sinh tự tích hoàn thành
-    const manual = !a.testId && !a.grammarLessonId && !a.testSetId;
-    return { ...a, done, manual, href };
+    // việc khác: xong khi học sinh nộp bài làm; bộ từ: xong khi học hết các từ
+    // việc khác (không có bài trên web): học sinh nộp bài/minh chứng để hoàn thành
+    const manual = a.kind === "CUSTOM" || (!a.testId && !a.grammarLessonId && !a.testSetId && !a.vocabSetId);
+    const submission = a.done[0] ?? null;
+    return { ...a, done, manual, href, submission };
   });
 }

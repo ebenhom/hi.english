@@ -123,6 +123,24 @@ Database trên mạng (Neon) và database chạy thử trên máy là hai nơi r
 
 Từ giờ mỗi lần bạn **Sync Changes** trên VS Code, Vercel tự build lại và cập nhật web sau 1–2 phút.
 
+**Cập nhật lên bản code mới** (khi nhận file zip mới):
+1. Giải nén zip, copy **toàn bộ nội dung bên trong** thư mục `hi-english` dán đè vào thư mục dự án cũ (chọn Replace). Giữ nguyên `.env`, `.localdb`, `node_modules`, `.git` của bạn (zip không chứa các thư mục này nên không bị ghi đè).
+2. Mở Terminal trong VS Code ở thư mục dự án và chạy:
+   ```
+   npm install
+   npm run dev
+   ```
+   Mở http://localhost:3000 kiểm tra. Lệnh này tự cập nhật bảng dữ liệu trên máy. Xong bấm `Ctrl + C` để tắt.
+3. Đẩy lên GitHub:
+   ```
+   git add .
+   git commit -m "cap nhat ban moi"
+   git push
+   ```
+4. Vercel tự build lại trong 1–2 phút. Bảng mới trong Neon được tạo tự động khi build (không phải chạy lệnh migrate). Xem trạng thái ở Vercel → **Deployments**.
+
+`vercel.json` đặt máy chủ Vercel ở Singapore (`sin1`), cùng chỗ với database Neon, để chuyển trang nhanh hơn. Nếu database Neon của bạn ở vùng khác, đổi `sin1` cho gần vùng đó.
+
 ## 6. (Tùy chọn) Đăng nhập bằng Google
 
 1. Vào https://console.cloud.google.com → đăng nhập Gmail → góc trên chọn **Select a project → New Project** → đặt tên `hi-english` → **Create**.
@@ -192,7 +210,8 @@ Lịch nhắc tự động nằm trong file `vercel.json` (`0 12 * * *` là 12h 
 
 **Lộ trình = task giáo viên giao** (**Quản trị → Giao bài**)
 - Chọn loại task: *Bài luyện/đề*, *Bài ngữ pháp*, *Bộ từ vựng* hoặc *Việc khác* (tự mô tả, ví dụ "Nghe podcast 15 phút"), thêm ghi chú, link Drive/Docs, ngày bắt đầu, hạn. Chọn nhiều học sinh một lúc, hoặc "Tất cả học sinh".
-- Bài luyện và ngữ pháp **tự tính xong** khi học sinh nộp bài; bộ từ và việc khác thì học sinh tự tích xong.
+- Học sinh **không tự tích** được. Task tự tính xong khi làm xong: bài luyện, bộ đề, ngữ pháp khi nộp bài; bộ từ khi học hết các từ trong bộ (sau ngày giao); *Việc khác* khi học sinh bấm **Nộp bài** (viết ghi chú, tải file, gắn link). Giáo viên xem bài nộp ngay dưới task, và vẫn đánh dấu tay được ở trang chi tiết học sinh (nút **Đánh dấu xong / Bỏ đánh dấu**).
+- **Ghi nhớ tiến trình**: mọi bài (đề luyện, ngữ pháp, flashcard) tự lưu câu đã làm vài giây một lần. Học sinh mở lại bài sẽ được hỏi **Làm tiếp** hay **Làm lại từ đầu**. Tài khoản đã đăng nhập lưu trên máy chủ (đổi máy vẫn còn); khách chưa đăng nhập lưu trên trình duyệt. Nộp bài xong thì phần lưu tạm tự xoá.
 - Tạo nhanh: vào trang chi tiết một học sinh → **Tạo lộ trình mẫu** (12 tuần, mỗi ngày 1 task theo khung luyện IELTS) rồi sửa/xóa bớt. Có nút xóa toàn bộ task riêng của học sinh đó.
 
 **Thêm nội dung**
@@ -202,6 +221,8 @@ Lịch nhắc tự động nằm trong file `vercel.json` (`0 12 * * *` là 12h 
   - **Loại đề**: *Luyện chung* (chấm thang 10), *IELTS* (quy đổi band 0–9, chấm Writing/Speaking theo 4 tiêu chí), hoặc *TOEIC, VSTEP, Cambridge* (thang 10).
   - **Nhiều part trong 1 đề**: bấm **Thêm passage/part/task**. Ví dụ đề Listening full 4 part, Reading 3 passage, Writing Task 1 + Task 2. Mỗi part có: tên, hướng dẫn, bài đọc/transcript/đề, **audio** và **ảnh** (dán link hoặc bấm Tải lên), **file/link đính kèm thêm** (PDF, Drive, Docs…), câu hỏi riêng. Có nút lên/xuống để sắp xếp.
   - **Đặt đáp án**: mở **Thêm câu hỏi bằng form** → chọn loại câu, nhập câu hỏi, các lựa chọn, đáp án đúng, giải thích → **Thêm vào danh sách**. Hoặc gõ thẳng theo mẫu bên dưới. Học sinh nộp bài là **tự chấm điểm** (band hoặc thang 10), sau đó hiện **bảng đáp án và giải thích ở cuối bài**, chia theo từng part.
+  - **Listening**: ảnh (bản đồ, sơ đồ) hiện ngay khi làm bài; transcript chỉ hiện sau khi nộp. Có file audio thì học sinh tua được thanh audio. Chưa có audio thì máy đọc transcript: gõ hội thoại dạng `A: Hello` / `B: Hi` (hoặc `Man:`, `Woman:`, `Receptionist:`...) thì máy **không đọc tên A, B** và đổi giọng theo từng người (nam/nữ xen kẽ; `Man`/`Woman` thì đúng giọng). Học sinh tua theo từng câu và chỉnh tốc độ. Giọng hay nhất trên Chrome/Edge; máy chỉ có 1 giọng thì web đổi cao độ để phân biệt 2 người.
+  - **Speaking Part 1 và Part 3**: mỗi câu hỏi (mỗi dòng trong ô câu hỏi) có **nút ghi âm riêng**. Tên đề có chữ "Part 1"/"Part 3" thì tự bật; hoặc tích **Ghi âm riêng từng câu hỏi** ở part đó. Giáo viên nghe từng câu và kéo tua được khi chấm.
   - **Writing/Speaking**: học sinh viết/ghi âm trực tiếp từng task, hoặc **tải file lên** (ảnh bài viết tay, Word, ghi âm, video) / **gắn link** (Drive, Docs). Bài chuyển sang **chờ giáo viên chấm**. Mỗi task có ô **bài mẫu** để học sinh xem sau khi nộp.
 
 **Bộ đề nhiều kỹ năng** (**Quản trị → Bộ đề 4 kỹ năng**): tạo bộ đề (ví dụ "IELTS Full Test 1"), chọn Ai được dùng, rồi bấm **Tạo bài Listening / Reading / Writing / Speaking** cho các kỹ năng bạn muốn (2, 3 hay cả 4), hoặc thêm bài có sẵn. Mỗi bài lại có nhiều part như trên; dùng nút lên/xuống để sắp thứ tự. Học sinh mở bộ đề, làm lần lượt từng kỹ năng; khi đủ điểm các kỹ năng thì hiện band tổng (đủ 4 kỹ năng IELTS = band overall). Giao cả bộ đề trong **Giao bài → Bộ đề nhiều kỹ năng**: task tự tính xong khi học sinh làm hết các kỹ năng.
@@ -216,7 +237,23 @@ MATCH | Paragraph A | i. A new idea; ii. Early history; iii. Costs | ii |
 GAP | The bridge was completed in ____. | | 1885/in 1885 |
 ```
 
-Các loại câu: `TFNG`, `YNNG`, `MCQ`, `MATCH` (matching headings, matching features…), `GAP` (điền từ, form/note/summary completion), `REWRITE` (viết lại câu). Nhiều đáp án đúng thì ngăn cách bằng `/`.
+Các loại câu: `TFNG`, `YNNG`, `MCQ`, `MULTI` (chọn 2–3 đáp án), `MATCH` (matching headings, matching features…), `GAP` (điền từ 1 câu), `CLOZE` (đoạn văn/form/bảng có nhiều chỗ trống), `REWRITE` (viết lại câu). Nhiều đáp án đúng thì ngăn cách bằng `/`.
+
+**Dạng đề IELTS mới** (theo format đề thật trên ielts.org): trong editor có ô **Chọn mẫu dạng câu hỏi** (form, note, table, flow-chart, map, choose TWO, matching, TFNG/YNNG, headings, summary có/không có bảng từ, diagram…). Chọn mẫu là ô câu hỏi được điền sẵn, bạn chỉ sửa nội dung.
+
+```
+# Questions 1-4: Complete the form. ONE WORD AND/OR A NUMBER
+CLOZE | BOOKING FORM
+Name: Sarah {Bennett}
+Phone: {07946 312 588}
+| Day | Time |
+| Tuesday | {6.30/6:30} pm |
+END
+MULTI | Which TWO activities does the speaker recommend? | swimming; running; dancing; cooking | B,D | Nói ở phút 2
+```
+
+- `CLOZE`: dòng đầu là tiêu đề, các dòng sau là đoạn văn; chỗ trống viết đáp án trong `{ }`, kết thúc bằng `END`. Dòng bắt đầu bằng `|` thành bảng. Có bảng từ cho sẵn thì viết sau tiêu đề: `CLOZE | Complete the summary | A. cheap; B. modern; C. slow`, khi đó đáp án trong `{ }` là chữ cái.
+- `MULTI`: mỗi chữ cái đúng được 1 điểm (như đề thật, câu "choose TWO" tính 2 câu); chọn thừa số đáp án thì 0 điểm.
 
 **Chấm bài**: **Chấm bài** → chọn bài Writing/Speaking → đọc bài, nghe ghi âm, mở file/link học sinh nộp (hiện theo từng task) → đề IELTS thì chọn điểm 4 tiêu chí (band tự tính), bài luyện chung thì cho điểm thang 10 → viết nhận xét (bấm các câu nhận xét mẫu để chèn nhanh) → **Lưu**. Học sinh thấy ngay ở mục **Kết quả**.
 
@@ -242,7 +279,7 @@ Các loại câu: `TFNG`, `YNNG`, `MCQ`, `MATCH` (matching headings, matching fe
 
 ## 11. Những gì chưa có (có thể làm sau)
 
-- AI chấm sơ bộ Writing/Speaking (cần API trả phí).
+- AI chấm sơ bộ Writing/Speaking, giọng đọc AI tự nhiên (cần API trả phí).
 - Tự lấy lại mật khẩu qua email (hiện giáo viên đặt lại mật khẩu giúp học sinh trong trang quản trị).
 - Tài khoản phụ huynh, chia nhiều lớp.
 - Thang điểm riêng của TOEIC/VSTEP (hiện các đề này chấm thang 10, chỉ IELTS có quy đổi band).

@@ -1,13 +1,15 @@
 import { Hourglass, Lightbulb } from "lucide-react";
 import { fmtBand, WRITING_CRITERIA, SPEAKING_CRITERIA } from "@/lib/band";
-import { Question, isCorrect, answerLabel } from "@/lib/questions";
+import { Question, isCorrect, answerLabel, isScored, numbering } from "@/lib/questions";
 import { getSections, Section, Attachment } from "@/lib/sections";
 import type { Response } from "@/lib/actions/student";
 import { AttachmentList } from "./FilePicker";
+import SeekableAudio from "./SeekableAudio";
 
 export default function AttemptView({ a }: { a: any }) {
   const qs: Question[] = (a.test?.questions ?? a.grammarLesson?.exercises ?? []) as Question[];
   const answers = (a.answers ?? {}) as Record<string, string>;
+  const { no } = numbering(qs);
   const criteria = (a.criteria ?? {}) as Record<string, number>;
   const crit = a.skill === "SPEAKING" ? SPEAKING_CRITERIA : WRITING_CRITERIA;
   const score = a.band != null ? fmtBand(a.band) : a.grade != null ? `${a.grade}/10` : "–";
@@ -41,10 +43,21 @@ export default function AttemptView({ a }: { a: any }) {
                 <h2 className="h2">{sec.title || "Đề bài"}</h2>
                 {sec.imageUrl && <img src={sec.imageUrl} alt="" className="max-h-80 rounded-lg" />}
                 {sec.passage && <details open={!r}><summary className="cursor-pointer text-sm font-semibold text-denim">Xem đề</summary><p className="mt-2 whitespace-pre-line text-sm">{sec.passage}</p></details>}
-                {!r || (!r.essay && !r.audioUrl) ? <p className="muted">Không làm trực tiếp phần này.</p> : (
+                {r?.items?.length ? (
+                  <ol className="space-y-3">
+                    {r.items.map((it, k) => (
+                      <li key={k} className="rounded-xl bg-cloud p-3">
+                        <p className="mb-1 text-sm font-semibold">{k + 1}. {it.question}</p>
+                        {it.audioUrl && <SeekableAudio src={it.audioUrl} />}
+                        {it.transcript && <p className="mt-1 text-sm"><b>Transcript:</b> {it.transcript}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+                {!r || (!r.essay && !r.audioUrl && !r.items?.length) ? <p className="muted">Không làm trực tiếp phần này.</p> : (
                   <>
                     {r.essay && <div><div className="mb-1 text-sm font-semibold">Bài viết ({r.essay.trim().split(/\s+/).length} từ)</div><p className="whitespace-pre-line rounded-xl bg-cloud p-3 leading-7">{r.essay}</p></div>}
-                    {r.audioUrl && <div><div className="mb-1 text-sm font-semibold">Ghi âm</div><audio controls src={r.audioUrl} className="w-full" />{r.transcript && <p className="mt-2 rounded-xl bg-cloud p-3 text-sm"><b>Transcript:</b> {r.transcript}</p>}</div>}
+                    {r.audioUrl && <div><div className="mb-1 text-sm font-semibold">Ghi âm</div><SeekableAudio src={r.audioUrl} className="w-full" />{r.transcript && <p className="mt-2 rounded-xl bg-cloud p-3 text-sm"><b>Transcript:</b> {r.transcript}</p>}</div>}
                   </>
                 )}
               </div>
@@ -53,7 +66,7 @@ export default function AttemptView({ a }: { a: any }) {
             <>
               {a.test?.passage && <div className="card"><h2 className="h2 mb-2">Đề bài</h2>{a.test.imageUrl && <img src={a.test.imageUrl} alt="" className="mb-2 max-h-80 rounded-lg" />}<p className="whitespace-pre-line text-sm">{a.test.passage}</p></div>}
               {a.essay && <div className="card"><h2 className="h2 mb-2">Bài viết ({a.essay.trim().split(/\s+/).length} từ)</h2><p className="whitespace-pre-line leading-7">{a.essay}</p></div>}
-              {audio && <div className="card"><h2 className="h2 mb-2">Ghi âm</h2><audio controls src={audio} className="w-full" />{a.transcript && <p className="mt-3 rounded-xl bg-cloud p-3 text-sm"><b>Transcript:</b> {a.transcript}</p>}</div>}
+              {audio && <div className="card"><h2 className="h2 mb-2">Ghi âm</h2><SeekableAudio src={audio} className="w-full" />{a.transcript && <p className="mt-3 rounded-xl bg-cloud p-3 text-sm"><b>Transcript:</b> {a.transcript}</p>}</div>}
             </>
           )}
           {(attachments.length > 0 || links.length > 0) && (
@@ -82,11 +95,12 @@ export default function AttemptView({ a }: { a: any }) {
           <table className="table">
             <thead><tr><th>#</th><th>Câu hỏi</th><th>Bạn chọn</th><th>Đáp án</th></tr></thead>
             <tbody>
-              {qs.filter((q) => q.type !== "HEADER").map((q, i) => {
+              {qs.filter(isScored).map((q) => {
                 const ok = isCorrect(q, answers[q.id]);
+                const n = no[q.id];
                 return (
                   <tr key={q.id} className={ok ? "" : "bg-bad/5"}>
-                    <td>{i + 1}</td>
+                    <td>{n ? (n.from === n.to ? n.from : `${n.from}–${n.to}`) : ""}</td>
                     <td className="max-w-md">{q.prompt}{q.explanation && <div className="flex gap-1 text-xs text-denim"><Lightbulb size={13} className="shrink-0" />{q.explanation}</div>}</td>
                     <td className={ok ? "text-ok" : "text-bad"}>{answerLabel(q, answers[q.id])}</td>
                     <td>{answerLabel(q, q.answer?.split("/")[0])}</td>

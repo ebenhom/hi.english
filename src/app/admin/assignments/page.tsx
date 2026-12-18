@@ -32,7 +32,7 @@ export default async function Assignments({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <div>
         <h1 className="h1">Giao task (lộ trình)</h1>
-        <p className="muted">Lộ trình của mỗi học sinh chính là các task bạn giao ở đây. Bài luyện và ngữ pháp tự tính xong khi học sinh nộp bài; bộ từ và việc khác thì học sinh tự tích. Muốn tạo nhanh lộ trình mẫu 12 tuần, vào trang chi tiết từng học sinh.</p>
+        <p className="muted">Lộ trình của mỗi học sinh chính là các task bạn giao ở đây. Task tự hoàn thành khi học sinh làm xong: bài luyện và ngữ pháp khi nộp bài, bộ từ khi học hết các từ, việc khác khi học sinh nộp bài làm (ghi chú, file hoặc link). Bạn vẫn có thể đánh dấu tay ở trang từng học sinh. Muốn tạo nhanh lộ trình mẫu 12 tuần, vào trang chi tiết từng học sinh.</p>
       </div>
       <AssignForm
         action={createAssignment}

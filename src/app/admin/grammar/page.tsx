@@ -1,3 +1,4 @@
+import { isScored } from "@/lib/questions";
 import { VISIBILITY_SHORT } from "@/lib/access";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
@@ -14,7 +15,7 @@ export default async function AdminGrammar() {
           <thead><tr><th>#</th><th>Tên bài</th><th>Chủ điểm</th><th>Level</th><th>Số câu</th><th>Trạng thái</th></tr></thead>
           <tbody>
             {list.map((g) => (
-              <tr key={g.id}><td>{g.order}</td><td><Link className="link" href={`/admin/grammar/${g.id}`}>{g.title}</Link></td><td>{g.topic}</td><td>{g.level}</td><td>{(g.exercises as any[]).filter((q) => q.type !== "HEADER").length}</td><td>{g.published ? VISIBILITY_SHORT[g.visibility] : "Nháp"}</td></tr>
+              <tr key={g.id}><td>{g.order}</td><td><Link className="link" href={`/admin/grammar/${g.id}`}>{g.title}</Link></td><td>{g.topic}</td><td>{g.level}</td><td>{(g.exercises as any[]).filter(isScored).length}</td><td>{g.published ? VISIBILITY_SHORT[g.visibility] : "Nháp"}</td></tr>
             ))}
           </tbody>
         </table>

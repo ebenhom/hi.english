@@ -99,7 +99,7 @@ export default async function StudentDetail({ params, searchParams }: { params: 
           </div>
         </details>
         <div className="card">
-          <TaskList tasks={tasks} canToggle={false} empty="Chưa giao task nào. Giao từng task ở trên hoặc tạo nhanh lộ trình mẫu." />
+          <TaskList tasks={tasks} adminFor={s.id} empty="Chưa giao task nào. Giao từng task ở trên hoặc tạo nhanh lộ trình mẫu." />
           {own.length > 0 && (
             <form action={clearStudentTasks.bind(null, s.id)} className="mt-3 text-right">
               <ConfirmButton message={`Xóa toàn bộ ${own.length} task riêng của học sinh này?`}>Xóa toàn bộ task riêng</ConfirmButton>

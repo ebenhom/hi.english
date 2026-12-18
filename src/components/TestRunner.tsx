@@ -1,71 +1,74 @@
 "use client";
-import { Timer, Volume2, Square, Highlighter, Lightbulb, CheckCircle2, XCircle } from "lucide-react";
-import { useRef, useState } from "react";
+import { Timer, Volume2, Highlighter, Lightbulb, CheckCircle2, XCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Question, isCorrect, answerLabel } from "@/lib/questions";
+import { Question, isCorrect, answerLabel, isScored, numbering, multiScore, marks } from "@/lib/questions";
 import type { Section } from "@/lib/sections";
 import { submitObjective, useEstimatedBand } from "@/lib/actions/student";
 import QuestionList from "./QuestionList";
 import ModePicker from "./ModePicker";
 import { AttachmentList } from "./FilePicker";
 import { useTimer, fmtTime } from "./Timer";
+import TtsPlayer from "./TtsPlayer";
+import SeekableAudio from "./SeekableAudio";
+import ResumePrompt from "./ResumePrompt";
+import { useProgress, type Saved } from "./useProgress";
 
 type T = { id: string; title: string; exam: string; skill: string; instructions: string | null; timeLimit: number | null; tips: string | null; isPlacement: boolean; sections: Section[] };
 type Result = { score: number; total: number; band: number | null; grade: number | null; attemptId: string | null; estimate: number | null; saved: boolean };
 
-function ttsPlay(text: string) {
-  const synth = window.speechSynthesis;
-  if (!synth) return;
-  synth.cancel();
-  const voices = synth.getVoices().filter((v) => v.lang.startsWith("en"));
-  const speakers: Record<string, SpeechSynthesisVoice | undefined> = {};
-  text.split(/\n+/).forEach((line) => {
-    const m = line.match(/^([A-Z][\w ]{0,20}):\s*(.*)$/);
-    const who = m ? m[1] : "_";
-    if (!(who in speakers)) speakers[who] = voices[Object.keys(speakers).length % Math.max(1, voices.length)];
-    const u = new SpeechSynthesisUtterance(m ? m[2] : line);
-    u.lang = "en-GB"; u.rate = 0.95;
-    if (speakers[who]) u.voice = speakers[who]!;
-    synth.speak(u);
-  });
-}
+type Prog = { mode: "practice" | "exam"; answers: Record<string, string>; flagged: string[]; part: number; elapsed: number };
 
-export default function TestRunner({ test, loggedIn }: { test: T; loggedIn: boolean }) {
+export default function TestRunner({ test, loggedIn, saved }: { test: T; loggedIn: boolean; saved?: Saved<Prog> }) {
+  const prog = useProgress<Prog>(`test:${test.id}`, loggedIn, saved ?? null);
   const [mode, setMode] = useState<"practice" | "exam" | null>(null);
+  const [resume, setResume] = useState<Prog | null>(null);
+  if (!prog.ready) return null;
+  if (!mode && prog.saved?.data?.mode) {
+    const d = prog.saved.data;
+    const n = Object.values(d.answers ?? {}).filter(Boolean).length;
+    return <ResumePrompt summary={`Đã trả lời ${n} câu${d.mode === "exam" ? ` · chế độ thi, đã dùng ${fmtTime(d.elapsed)}` : ""}`} updatedAt={prog.saved.updatedAt}
+      onResume={() => { setResume(d); setMode(d.mode); }} onRestart={() => prog.clear()} />;
+  }
   if (!mode) return <ModePicker title={test.title} info={test.instructions} tips={test.tips} timeLimit={test.timeLimit} onPick={setMode} />;
-  return <Runner test={test} mode={mode} loggedIn={loggedIn} />;
+  return <Runner test={test} mode={mode} loggedIn={loggedIn} init={resume} prog={prog} />;
 }
 
-function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; loggedIn: boolean }) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [flagged, setFlagged] = useState<Set<string>>(new Set());
+function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice" | "exam"; loggedIn: boolean; init: Prog | null; prog: ReturnType<typeof useProgress<Prog>> }) {
+  const [answers, setAnswers] = useState<Record<string, string>>(init?.answers ?? {});
+  const [flagged, setFlagged] = useState<Set<string>>(new Set(init?.flagged ?? []));
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
-  const [part, setPart] = useState(0);
+  const [part, setPart] = useState(Math.min(init?.part ?? 0, test.sections.length - 1));
   const [usedBand, setUsedBand] = useState(false);
   const passageRef = useRef<HTMLDivElement>(null);
   const isListening = test.skill === "LISTENING";
   const limit = mode === "exam" && test.timeLimit ? test.timeLimit * 60 : null;
-  const { elapsed, remaining } = useTimer(limit, () => submit(), !result);
+  const { elapsed, remaining } = useTimer(limit, () => submit(), !result, init?.elapsed ?? 0);
+  // tự lưu tiến trình
+  useEffect(() => { if (!result) prog.save({ mode, answers, flagged: [...flagged], part, elapsed }); }, [answers, flagged, part, Math.floor(elapsed / 15)]); // eslint-disable-line
   const sec = test.sections[part];
   const multi = test.sections.length > 1;
 
   // đánh số câu liên tục qua các part
   const startNo: number[] = [];
+  const no: Record<string, { from: number; to: number }> = {};
   let acc = 1;
-  for (const s of test.sections) { startNo.push(acc); acc += (s.questions ?? []).filter((q) => q.type !== "HEADER").length; }
-  const allQs = test.sections.flatMap((s) => (s.questions ?? []).filter((q) => q.type !== "HEADER"));
+  for (const s of test.sections) { startNo.push(acc); const r = numbering(s.questions ?? [], acc); Object.assign(no, r.no); acc = r.next; }
+  const allQs = test.sections.flatMap((s) => (s.questions ?? []).filter(isScored));
+  const answered = (q: Question) => (q.type === "MULTI" ? (answers[q.id] ?? "").split(",").filter(Boolean).length >= marks(q) : !!answers[q.id]);
 
   async function submit() {
     if (busy || result) return;
     if (!limit || remaining! > 0) {
-      const blank = allQs.filter((q) => !answers[q.id]).length;
+      const blank = allQs.filter((q) => !answered(q)).length;
       if (blank && !confirm(`Còn ${blank} câu chưa làm. Vẫn nộp bài?`)) return;
     }
     setBusy(true);
     window.speechSynthesis?.cancel();
     const r = await submitObjective({ testId: test.id, answers, durationSec: elapsed, mode });
     setResult(r as Result);
+    prog.clear();
     setBusy(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -108,8 +111,8 @@ function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; 
       {multi && (
         <div className="flex flex-wrap gap-2">
           {test.sections.map((s, i) => {
-            const qs = (s.questions ?? []).filter((q) => q.type !== "HEADER");
-            const done = qs.filter((q) => answers[q.id]).length;
+            const qs = (s.questions ?? []).filter(isScored);
+            const done = qs.filter(answered).length;
             return (
               <button key={s.id} onClick={() => setPart(i)} className={`rounded-lg px-3 py-1.5 text-sm ${i === part ? "bg-midnight text-white" : "bg-white ring-1 ring-powder hover:bg-powder"}`}>
                 {s.title || `Part ${i + 1}`} <span className="text-xs opacity-70">({done}/{qs.length})</span>
@@ -121,30 +124,29 @@ function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; 
 
       {sec.instructions && <p className="text-sm font-semibold text-denim">{sec.instructions}</p>}
 
-      {isListening && !sec.audioUrl && sec.passage && !result && (
-        <div className="card flex flex-wrap items-center gap-3">
-          <button className="btn" onClick={() => ttsPlay(sec.passage!)}><Volume2 size={16} />Nghe bằng giọng đọc máy</button>
-          <button className="btn-secondary" onClick={() => window.speechSynthesis?.cancel()}><Square size={14} />Dừng</button>
-          <span className="text-xs text-denim">Part này chưa có file audio, máy sẽ đọc transcript.</span>
+      {isListening && !sec.audioUrl && sec.passage && (
+        <div className="card space-y-2">
+          <div className="flex items-center gap-2 text-sm font-semibold"><Volume2 size={16} className="text-denim" />Máy đọc transcript <span className="font-normal text-denim">(part này chưa có file audio)</span></div>
+          <TtsPlayer key={sec.id} text={sec.passage} />
         </div>
       )}
       {sec.audioUrl && (
         <div className="card">
-          <audio key={sec.audioUrl} controls src={sec.audioUrl} className="w-full" controlsList="nodownload" />
+          <SeekableAudio key={sec.audioUrl} src={sec.audioUrl} noDownload />
           {mode === "exam" && !result && <p className="mt-1 text-xs text-denim">Chế độ thi: hãy chỉ nghe 1 lần như thi thật.</p>}
         </div>
       )}
       {(sec.files?.length || sec.links?.length) ? <div className="card"><AttachmentList files={sec.files} links={sec.links} /></div> : null}
 
-      <div className={`grid gap-4 ${showPassage && (sec.passage || sec.imageUrl) ? "lg:grid-cols-2" : ""}`}>
-        {showPassage && (sec.passage || sec.imageUrl) && (
+      <div className={`grid gap-4 ${(showPassage && sec.passage) || sec.imageUrl ? "lg:grid-cols-2" : ""}`}>
+        {((showPassage && sec.passage) || sec.imageUrl) && (
           <div className="card lg:sticky lg:top-32 lg:max-h-[75vh] lg:overflow-auto">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="h2">{isListening ? "Transcript" : "Bài đọc"}</h2>
-              {!isListening && <button onClick={highlight} className="btn-secondary btn-sm"><Highlighter size={14} />Tô sáng đoạn đã chọn</button>}
+              <h2 className="h2">{isListening ? (showPassage && sec.passage ? "Transcript" : "Hình ảnh") : sec.passage ? "Bài đọc" : "Hình ảnh"}</h2>
+              {!isListening && sec.passage && <button onClick={highlight} className="btn-secondary btn-sm"><Highlighter size={14} />Tô sáng đoạn đã chọn</button>}
             </div>
             {sec.imageUrl && <img src={sec.imageUrl} alt="" className="mb-3 rounded-lg" />}
-            <div key={sec.id} ref={passageRef} className="passage whitespace-pre-line text-[15px] leading-7">{sec.passage}</div>
+            {showPassage && <div key={sec.id} ref={passageRef} className="passage whitespace-pre-line text-[15px] leading-7">{sec.passage}</div>}
           </div>
         )}
         <div className="card">
@@ -166,9 +168,9 @@ function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; 
         <div className="card">
           <p className="mb-2 text-xs text-denim">Bảng câu hỏi: xanh = đã làm, vàng = đánh dấu xem lại. Bấm số để chuyển tới câu đó.</p>
           <div className="flex flex-wrap gap-1.5">
-            {test.sections.map((s, pi) => (s.questions ?? []).filter((q) => q.type !== "HEADER").map((q, k) => (
+            {test.sections.map((s, pi) => (s.questions ?? []).filter(isScored).map((q) => (
               <button key={q.id} onClick={() => { setPart(pi); setTimeout(() => document.getElementById(`q-${q.id}`)?.scrollIntoView({ block: "center" }), 50); }}
-                className={`grid h-8 w-8 place-items-center rounded-md text-xs font-semibold ${flagged.has(q.id) ? "bg-warn text-white" : answers[q.id] ? "bg-denim text-white" : "bg-cloud"}`}>{startNo[pi] + k}</button>
+                className={`grid h-8 min-w-8 place-items-center rounded-md px-1 text-xs font-semibold ${flagged.has(q.id) ? "bg-warn text-white" : answered(q) ? "bg-denim text-white" : "bg-cloud"}`}>{no[q.id].from === no[q.id].to ? no[q.id].from : `${no[q.id].from}–${no[q.id].to}`}</button>
             )))}
           </div>
         </div>
@@ -178,7 +180,7 @@ function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; 
         <div className="card overflow-x-auto">
           <h2 className="h2 mb-3">Đáp án và giải thích</h2>
           {test.sections.map((s, pi) => {
-            const qs = (s.questions ?? []).filter((q) => q.type !== "HEADER");
+            const qs = (s.questions ?? []).filter(isScored);
             if (!qs.length) return null;
             return (
               <div key={s.id} className="mb-4">
@@ -186,11 +188,12 @@ function Runner({ test, mode, loggedIn }: { test: T; mode: "practice" | "exam"; 
                 <table className="table">
                   <thead><tr><th>#</th><th>Câu hỏi</th><th>Bạn trả lời</th><th>Đáp án đúng</th></tr></thead>
                   <tbody>
-                    {qs.map((q: Question, k) => {
+                    {qs.map((q: Question) => {
                       const ok = isCorrect(q, answers[q.id]);
+                      const part = q.type === "MULTI" && !ok && multiScore(q, answers[q.id]) > 0;
                       return (
                         <tr key={q.id} className={ok ? "" : "bg-bad/5"}>
-                          <td className="whitespace-nowrap">{ok ? <CheckCircle2 size={14} className="mr-1 inline text-ok" /> : <XCircle size={14} className="mr-1 inline text-bad" />}{startNo[pi] + k}</td>
+                          <td className="whitespace-nowrap">{ok ? <CheckCircle2 size={14} className="mr-1 inline text-ok" /> : <XCircle size={14} className={`mr-1 inline ${part ? "text-warn" : "text-bad"}`} />}{no[q.id].from === no[q.id].to ? no[q.id].from : `${no[q.id].from}–${no[q.id].to}`}</td>
                           <td className="max-w-md">{q.prompt}{q.explanation && <div className="mt-1 flex gap-1 text-xs text-denim"><Lightbulb size={13} className="shrink-0" />{q.explanation}</div>}</td>
                           <td className={ok ? "text-ok" : "text-bad"}>{answerLabel(q, answers[q.id])}</td>
                           <td className="font-semibold">{answerLabel(q, q.answer?.split("/")[0])}{q.answer?.includes("/") && <div className="text-xs font-normal text-denim">Chấp nhận: {q.answer.split("/").join(", ")}</div>}</td>

@@ -57,6 +57,7 @@ model User {
   assignments   Assignment[]   @relation("AssignmentStudent")
   assignmentDone AssignmentDone[]
   files         FileAsset[]
+  progress      Progress[]
 }
 
 model VocabSet {
@@ -254,6 +255,10 @@ model AssignmentDone {
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   doneAt       DateTime   @default(now())
+  note         String?    // bài nộp cho task "việc khác"
+  files        Json?      // [{name, url, mime}]
+  links        Json?      // ["https://..."]
+  byAdmin      Boolean    @default(false) // giáo viên đánh dấu giúp
 
   @@unique([assignmentId, userId])
 }
@@ -293,4 +298,16 @@ model EmailLog {
   status    String   // SENT | LOGGED (chưa cấu hình email, chỉ lưu lại) | FAILED
   error     String?
   createdAt DateTime @default(now())
+}
+
+// Bài đang làm dở: lưu để học sinh mở lại thì làm tiếp
+model Progress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String   // "test:<id>", "grammar:<id>", "vocab:<id>"
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
 }

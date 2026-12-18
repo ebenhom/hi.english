@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireRoot } from "@/lib/session";
 import { isRoot } from "@/lib/config";
-import { parseQuestions } from "@/lib/questions";
+import { parseQuestions, isScored } from "@/lib/questions";
 import { roundIelts } from "@/lib/band";
 import { seedSampleData } from "@/lib/sample-data";
 import { buildSections, Section } from "@/lib/sections";
@@ -156,7 +156,7 @@ export async function saveGrammar(_: SaveState, fd: FormData): Promise<SaveState
   const g = id ? await prisma.grammarLesson.update({ where: { id }, data }) : await prisma.grammarLesson.create({ data });
   revalidatePath("/admin/grammar");
   if (!id) redirect(`/admin/grammar/${g.id}`);
-  return { ok: `Đã lưu (${questions.filter((q) => q.type !== "HEADER").length} câu)` };
+  return { ok: `Đã lưu (${questions.filter(isScored).length} câu)` };
 }
 
 export async function deleteGrammar(id: string) {
@@ -180,7 +180,7 @@ export async function saveTestJson(input: TestInput): Promise<{ error?: string; 
   const objective = input.skill === "READING" || input.skill === "LISTENING";
   const { sections, all, errors } = buildSections(input.sections);
   if (objective && errors.length) return { error: errors.join("\n") };
-  if (objective && !all.some((q) => q.type !== "HEADER")) return { error: "Đề Reading/Listening cần ít nhất 1 câu hỏi có đáp án" };
+  if (objective && !all.some(isScored)) return { error: "Đề Reading/Listening cần ít nhất 1 câu hỏi có đáp án" };
   const first = sections[0];
   // đề trong bộ đề dùng chung chế độ hiển thị của bộ đề
   const tset = input.setId ? await prisma.testSet.findUnique({ where: { id: input.setId } }) : null;
@@ -199,7 +199,7 @@ export async function saveTestJson(input: TestInput): Promise<{ error?: string; 
   revalidatePath("/admin/tests");
   revalidatePath(`/practice/${t.id}`);
   if (tset) revalidatePath(`/admin/sets/${tset.id}`);
-  return { ok: `Đã lưu: ${sections.length} part, ${all.filter((q) => q.type !== "HEADER").length} câu hỏi chấm tự động`, id: t.id };
+  return { ok: `Đã lưu: ${sections.length} part, ${all.filter(isScored).length} câu hỏi chấm tự động`, id: t.id };
 }
 
 export async function duplicateTest(id: string) {
@@ -419,4 +419,12 @@ export async function moveTestInSet(testId: string, dir: number) {
   [list[i], list[j]] = [list[j], list[i]];
   await prisma.$transaction(list.map((x, k) => prisma.test.update({ where: { id: x.id }, data: { setOrder: k } })));
   revalidatePath(`/admin/sets/${t.setId}`);
+}
+
+/** Giáo viên đánh dấu xong (hoặc bỏ) một task giúp học sinh */
+export async function adminSetTaskDone(assignmentId: string, userId: string, done: boolean) {
+  await requireAdmin();
+  if (done) await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId, userId } }, update: {}, create: { assignmentId, userId, byAdmin: true } });
+  else await prisma.assignmentDone.deleteMany({ where: { assignmentId, userId } });
+  revalidatePath(`/admin/students/${userId}`);
 }

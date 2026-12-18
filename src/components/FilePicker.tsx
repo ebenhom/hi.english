@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Upload, Link2, X, FileText } from "lucide-react";
 import { uploadFile } from "@/lib/upload-client";
 import type { Attachment } from "@/lib/sections";
+import SeekableAudio from "./SeekableAudio";
 
 /** Ô 1 link (audio/ảnh): dán link hoặc tải file lên */
 export function UrlOrUpload({ label, value, onChange, accept }: { label: string; value: string; onChange: (v: string) => void; accept: string }) {
@@ -23,7 +24,7 @@ export function UrlOrUpload({ label, value, onChange, accept }: { label: string;
         </label>
       </div>
       {err && <p className="mt-1 text-xs text-bad">{err}</p>}
-      {value && accept.startsWith("audio") && <audio controls src={value} className="mt-2 w-full" />}
+      {value && accept.startsWith("audio") && <SeekableAudio src={value} className="mt-2 w-full" />}
       {value && accept.startsWith("image") && <img src={value} alt="" className="mt-2 max-h-40 rounded" />}
     </div>
   );
@@ -92,7 +93,7 @@ export function AttachmentList({ files, links }: { files?: Attachment[] | null; 
       {files?.map((f, i) => {
         const isAudio = /audio|\.mp3|\.m4a|\.wav|\.webm/i.test((f.mime || "") + f.url);
         const isImg = /image|\.png|\.jpe?g|\.gif|\.webp/i.test((f.mime || "") + f.url);
-        if (isAudio) return <div key={i} className="w-full"><p className="text-xs text-denim">{f.name}</p><audio controls src={f.url} className="w-full" /></div>;
+        if (isAudio) return <div key={i} className="w-full"><p className="text-xs text-denim">{f.name}</p><SeekableAudio src={f.url} className="w-full" /></div>;
         if (isImg) return <a key={i} href={f.url} target="_blank"><img src={f.url} alt={f.name} className="max-h-60 rounded-lg ring-1 ring-powder" /></a>;
         return <a key={i} href={f.url} target="_blank" className="btn-secondary btn-sm"><FileText size={14} />{f.name}</a>;
       })}

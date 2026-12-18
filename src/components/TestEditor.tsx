@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, ChevronUp, ChevronDown, Save, ListPlus } from "lucide-react";
 import { saveTestJson, type TestInput } from "@/lib/actions/admin";
-import { parseQuestions, QTYPE_LABEL, QType } from "@/lib/questions";
-import type { Section } from "@/lib/sections";
+import { parseQuestions, QTYPE_LABEL, QType, isScored } from "@/lib/questions";
+import { type Section, recordsEach, speakingQuestions } from "@/lib/sections";
 import { EXAMS } from "@/lib/exams";
 import VisibilityField from "./VisibilityField";
 import { UrlOrUpload, FilesAndLinks } from "./FilePicker";
 import QuestionHelp from "./QuestionHelp";
+import { QUESTION_TEMPLATES } from "@/lib/question-templates";
 
 const uid = () => "s" + Math.random().toString(36).slice(2, 8);
 
@@ -78,7 +79,7 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
 
       {t.sections.map((s, i) => {
         const parsed = parseQuestions(s.questionsText ?? "");
-        const count = parsed.questions.filter((q) => q.type !== "HEADER").length;
+        const count = parsed.questions.filter(isScored).length;
         return (
           <div key={s.id} className="card">
             <div className="flex flex-wrap items-center gap-2">
@@ -110,13 +111,22 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
                 {objective ? (
                   <div className="space-y-2">
                     <label className="label">Câu hỏi và đáp án (chấm tự động)</label>
+                    <TemplatePicker onAdd={(line) => setSec(i, { questionsText: ((s.questionsText ?? "").trimEnd() + "\n" + line).trimStart() })} />
                     <QuestionBuilder onAdd={(line) => setSec(i, { questionsText: ((s.questionsText ?? "").trimEnd() + "\n" + line).trimStart() })} />
                     <QuestionHelp />
                     <textarea value={s.questionsText ?? ""} onChange={(e) => setSec(i, { questionsText: e.target.value })} rows={10} className="input font-mono text-xs" placeholder={"# Questions 1-3\nTFNG | The museum opened in 1990. | | FALSE | Đoạn B nói 1985"} />
                     {parsed.errors.length > 0 ? <pre className="whitespace-pre-wrap rounded-lg bg-bad/10 p-2 text-xs text-bad">{parsed.errors.join("\n")}</pre> : <p className="text-xs text-ok">✓ {count} câu hợp lệ</p>}
                   </div>
                 ) : (
+                  <div className="space-y-2">
+                  {t.skill === "SPEAKING" && (
+                    <label className="flex items-start gap-2 rounded-lg bg-cloud p-2 text-sm">
+                      <input type="checkbox" className="mt-1" checked={recordsEach(s, t.title)} onChange={(e) => setSec(i, { recordEach: e.target.checked })} />
+                      <span>Ghi âm riêng từng câu hỏi (dùng cho Part 1, Part 3). Mỗi dòng có dấu “?” trong ô câu hỏi là 1 câu: hiện {speakingQuestions(s.passage).length} câu.</span>
+                    </label>
+                  )}
                   <div><label className="label">Bài mẫu của part này (học sinh xem sau khi nộp)</label><textarea value={s.sampleAnswer ?? ""} onChange={(e) => setSec(i, { sampleAnswer: e.target.value })} rows={5} className="input text-sm" /></div>
+                  </div>
                 )}
               </div>
             )}
@@ -133,6 +143,20 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
   );
 }
 
+/** Chèn mẫu dạng câu hỏi IELTS */
+function TemplatePicker({ onAdd }: { onAdd: (text: string) => void }) {
+  return (
+    <select className="input text-sm" value="" onChange={(e) => { const t = QUESTION_TEMPLATES[Number(e.target.value)]; if (t) onAdd(t.text); }}>
+      <option value="">+ Chèn mẫu dạng câu hỏi IELTS (rồi sửa nội dung)...</option>
+      {["Listening", "Reading"].map((g) => (
+        <optgroup key={g} label={g}>
+          {QUESTION_TEMPLATES.map((t, i) => t.group === g && <option key={i} value={i}>{t.name}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
 /** Form nhỏ để thêm 1 câu hỏi mà không cần nhớ cú pháp */
 function QuestionBuilder({ onAdd }: { onAdd: (line: string) => void }) {
   const [type, setType] = useState<QType>("MCQ");
@@ -140,12 +164,21 @@ function QuestionBuilder({ onAdd }: { onAdd: (line: string) => void }) {
   const [opts, setOpts] = useState("");
   const [answer, setAnswer] = useState("");
   const [expl, setExpl] = useState("");
-  const needOpts = type === "MCQ" || type === "MATCH";
+  const [text, setText] = useState("");
+  const needOpts = type === "MCQ" || type === "MATCH" || type === "MULTI";
+  const fmtOpts = (raw: string) => raw.split("\n").map((x) => x.trim()).filter(Boolean).map((x, k) => (/^[A-Za-z]{1,4}[.)]\s|^[ivxlIVXL]{1,6}[.)]\s/.test(x) ? x : `${String.fromCharCode(65 + k)}. ${x}`)).join("; ");
   function add() {
     if (type === "HEADER") { if (prompt) onAdd(`# ${prompt}`); setPrompt(""); return; }
+    if (type === "CLOZE") {
+      if (!/\{[^}]+\}/.test(text)) { alert("Đoạn văn chưa có chỗ trống. Viết đáp án trong ngoặc nhọn, vd: opens at {9/nine} a.m."); return; }
+      const box = opts.trim() ? ` | ${fmtOpts(opts)}` : "";
+      onAdd(`CLOZE | ${prompt.replace(/\|/g, "/")}${box}\n${text.trim()}\nEND`);
+      setPrompt(""); setOpts(""); setText("");
+      return;
+    }
     if (!prompt && type !== "GAP") return;
     if (!answer) { alert("Chưa nhập đáp án đúng"); return; }
-    const o = needOpts ? opts.split("\n").map((x) => x.trim()).filter(Boolean).map((x, k) => (/^[A-Za-z]{1,4}[.)]\s|^[ivxlIVXL]{1,6}[.)]\s/.test(x) ? x : `${String.fromCharCode(65 + k)}. ${x}`)).join("; ") : "";
+    const o = needOpts ? fmtOpts(opts) : "";
     onAdd([type, prompt.replace(/\|/g, "/"), o, answer.replace(/\|/g, "/"), expl.replace(/\|/g, "/")].join(" | "));
     setPrompt(""); setOpts(""); setAnswer(""); setExpl("");
   }
@@ -158,15 +191,23 @@ function QuestionBuilder({ onAdd }: { onAdd: (line: string) => void }) {
             {Object.entries(QTYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div><label className="label">{type === "HEADER" ? "Tiêu đề nhóm" : "Câu hỏi"}</label><input value={prompt} onChange={(e) => setPrompt(e.target.value)} className="input" placeholder={type === "GAP" ? "The library opens at ____ a.m." : ""} /></div>
+        <div><label className="label">{type === "HEADER" ? "Tiêu đề nhóm" : type === "CLOZE" ? "Hướng dẫn / tiêu đề (vd: BOOKING FORM)" : "Câu hỏi"}</label><input value={prompt} onChange={(e) => setPrompt(e.target.value)} className="input" placeholder={type === "GAP" ? "The library opens at ____ a.m." : ""} /></div>
+        {type === "CLOZE" && (
+          <div className="md:col-span-2">
+            <label className="label">Đoạn văn / ghi chú / bảng: viết đáp án trong ngoặc nhọn {"{ }"}</label>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} className="input font-mono text-xs" placeholder={"Name: Sarah {Bennett}\nPhone: {07946 312 588}\n| Day | Time |\n| Tuesday | {6.30/6:30} pm |"} />
+            <p className="mt-1 text-xs text-denim">Mỗi {"{...}"} là 1 chỗ trống (1 câu). Nhiều đáp án đúng: {"{14th/14}"}. Dòng bắt đầu bằng | sẽ thành bảng.</p>
+          </div>
+        )}
         {needOpts && <div className="md:col-span-2"><label className="label">Các lựa chọn (mỗi dòng 1 lựa chọn)</label><textarea value={opts} onChange={(e) => setOpts(e.target.value)} rows={3} className="input text-sm" placeholder={"to compare\nto explain\nto criticise"} /></div>}
-        {type !== "HEADER" && (
+        {type === "CLOZE" && <div className="md:col-span-2"><label className="label">Danh sách từ cho sẵn (không bắt buộc, mỗi dòng 1 từ; khi có thì đáp án trong {"{ }"} là chữ cái A, B...)</label><textarea value={opts} onChange={(e) => setOpts(e.target.value)} rows={3} className="input text-sm" /></div>}
+        {type !== "HEADER" && type !== "CLOZE" && (
           <>
             <div><label className="label">Đáp án đúng</label>
               {type === "TFNG" || type === "YNNG" ? (
                 <select value={answer} onChange={(e) => setAnswer(e.target.value)} className="input"><option value="">— chọn —</option>{(type === "TFNG" ? ["TRUE", "FALSE", "NOT GIVEN"] : ["YES", "NO", "NOT GIVEN"]).map((x) => <option key={x}>{x}</option>)}</select>
               ) : (
-                <input value={answer} onChange={(e) => setAnswer(e.target.value)} className="input" placeholder={needOpts ? "Chữ cái đáp án, vd: B" : "Nhiều đáp án chấp nhận: 7/seven"} />
+                <input value={answer} onChange={(e) => setAnswer(e.target.value)} className="input" placeholder={type === "MULTI" ? "Các chữ cái đúng, vd: B,D" : needOpts ? "Chữ cái đáp án, vd: B" : "Nhiều đáp án chấp nhận: 7/seven"} />
               )}
             </div>
             <div><label className="label">Giải thích (hiện cho học sinh sau khi nộp)</label><input value={expl} onChange={(e) => setExpl(e.target.value)} className="input" placeholder="Đoạn B, dòng 3: ..." /></div>

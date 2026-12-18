@@ -1,11 +1,11 @@
 import Link from "next/link";
 import Image from "next/image";
-import { auth, signOut } from "@/auth";
+import { signOut } from "@/auth";
 import MobileMenu from "./MobileMenu";
+import { getSessionUser } from "@/lib/session";
 
 export default async function Nav() {
-  const session = await auth();
-  const user = session?.user;
+  const user = await getSessionUser();
   const studentLinks = [
     ["/dashboard", "Tổng quan"],
     ["/vocab", "Từ vựng"],

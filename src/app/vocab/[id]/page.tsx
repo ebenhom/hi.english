@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { visibleWhere, canSee } from "@/lib/access";
 import VocabStudy from "@/components/VocabStudy";
+import { loadProgress } from "@/lib/progress-server";
 import StudentsOnly from "@/components/StudentsOnly";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function VocabSetPage({ params }: { params: Promise<{ id: s
       <Link href="/vocab" className="link text-sm">← Tất cả bộ từ</Link>
       <div><h1 className="h1">{set.title}</h1><p className="muted">{set.topic} · {set.level} · {set.words.length} từ</p></div>
       {!u && <p className="rounded-xl bg-white p-3 text-sm text-denim ring-1 ring-powder"><Link className="link" href="/login">Đăng nhập</Link> để lưu tiến độ thuộc từ và ôn tập lại.</p>}
-      <VocabStudy words={set.words} boxes={boxes} />
+      <VocabStudy words={set.words} boxes={boxes} setId={set.id} loggedIn={!!u} saved={await loadProgress(u?.id, `vocab:${set.id}`)} />
     </div>
   );
 }

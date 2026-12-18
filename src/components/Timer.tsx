@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export function useTimer(limitSec: number | null, onEnd?: () => void, running = true) {
-  const [elapsed, setElapsed] = useState(0);
+export function useTimer(limitSec: number | null, onEnd?: () => void, running = true, initialElapsed = 0) {
+  const [elapsed, setElapsed] = useState(initialElapsed);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setElapsed((e) => e + 1), 1000);

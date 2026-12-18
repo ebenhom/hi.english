@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { visibleWhere, canSee } from "@/lib/access";
 import ExerciseRunner from "@/components/ExerciseRunner";
+import { loadProgress } from "@/lib/progress-server";
 import { Question } from "@/lib/questions";
 import VideoEmbed from "@/components/VideoEmbed";
 import StudentsOnly from "@/components/StudentsOnly";
@@ -34,7 +35,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
         <div className="lg:col-span-2">
           <div className="card lg:sticky lg:top-20">
             <h2 className="h2 mb-3">Bài tập</h2>
-            <ExerciseRunner grammarLessonId={l.id} questions={l.exercises as unknown as Question[]} />
+            <ExerciseRunner grammarLessonId={l.id} questions={l.exercises as unknown as Question[]} loggedIn={!!u} saved={await loadProgress(u?.id, `grammar:${l.id}`)} />
           </div>
         </div>
       </div>

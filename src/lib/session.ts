@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/auth";
 import { prisma } from "./db";
 import { isRoot } from "./config";
@@ -8,11 +9,12 @@ export function vnDay(d = new Date()) {
   return new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export async function getSessionUser() {
+// cache(): trong 1 lần tải trang chỉ đọc phiên đăng nhập 1 lần (layout + trang dùng chung)
+export const getSessionUser = cache(async () => {
   const session = await auth();
   if (!session?.user?.id) return null;
   return session.user;
-}
+});
 
 export async function requireUser() {
   const u = await getSessionUser();

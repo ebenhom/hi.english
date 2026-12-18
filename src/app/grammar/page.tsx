@@ -1,3 +1,4 @@
+import { isScored } from "@/lib/questions";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
@@ -26,7 +27,7 @@ export default async function GrammarPage() {
                 <Link key={l.id} href={`/grammar/${l.id}`} className="card transition hover:-translate-y-0.5 hover:shadow-md">
                   <div className="flex justify-between"><span className="flex gap-1"><span className="badge">{l.topic}</span>{l.visibility !== "PUBLIC" && <span className="badge bg-warn/20">{VISIBILITY_SHORT[l.visibility]}</span>}</span>{b != null && <span className={`badge ${b >= 0.8 ? "bg-ok/15 text-ok" : "bg-warn/20"}`}>{b >= 0.8 ? "✓ Đã vững" : `${Math.round(b * 100)}%`}</span>}</div>
                   <h3 className="h2 mt-2">{l.title}</h3>
-                  <p className="mt-1 text-xs text-denim">{(l.exercises as any[]).filter((q) => q.type !== "HEADER").length} câu bài tập</p>
+                  <p className="mt-1 text-xs text-denim">{(l.exercises as any[]).filter(isScored).length} câu bài tập</p>
                 </Link>
               );
             })}
