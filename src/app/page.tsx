@@ -3,13 +3,13 @@ import Image from "next/image";
 import { BookOpen, PenLine, Headphones, LineChart, MessageSquareText, CalendarCheck, Gamepad2, Mic } from "lucide-react";
 
 const features = [
-  [BookOpen, "Từ vựng theo chủ đề", "Học bằng flashcard, trò chơi ghép từ, nghe và gõ lại, điền vào câu. Hệ thống tự nhắc ôn từ sắp quên."],
+  [BookOpen, "Từ vựng theo chủ đề", "Flashcard, trắc nghiệm, nghe và gõ lại, xếp chữ, lật thẻ trí nhớ, đúng hay sai 60 giây. Hệ thống tự nhắc ôn từ sắp quên."],
   [PenLine, "Ngữ pháp", "Lý thuyết ngắn gọn, ví dụ dễ hiểu, lỗi hay gặp và bài tập chấm điểm ngay."],
   [Headphones, "Luyện 4 kỹ năng", "Nghe, nói, đọc, viết với bài luyện ngắn hằng ngày và đề luyện thi chứng chỉ như IELTS."],
   [Mic, "Luyện nói và phát âm", "Ghi âm ngay trên web, nghe lại giọng mình và so với giọng đọc mẫu."],
   [MessageSquareText, "Giáo viên nhận xét", "Bài viết và bài nói được giáo viên chấm, sửa lỗi và góp ý cụ thể."],
   [LineChart, "Thấy rõ tiến bộ", "Điểm từng kỹ năng, biểu đồ theo thời gian, chuỗi ngày học liên tục."],
-  [CalendarCheck, "Lộ trình rõ ràng", "Mỗi ngày biết mình cần học gì, tích hoàn thành từng nhiệm vụ."],
+  [CalendarCheck, "Lộ trình rõ ràng", "Mỗi ngày biết mình cần học gì; làm xong bài là nhiệm vụ tự hoàn thành."],
   [Gamepad2, "Học mà chơi", "Điểm kinh nghiệm và bảng xếp hạng để cùng bạn bè giữ động lực."],
 ] as const;
 
@@ -26,16 +26,17 @@ export default function Home() {
             <Link href="/register" className="rounded-lg bg-white px-5 py-2.5 font-semibold text-midnight hover:bg-powder">Let&apos;s start</Link>
             <Link href="/login" className="rounded-lg border border-white/60 px-5 py-2.5 font-semibold hover:bg-white/10">Đăng nhập</Link>
           </div>
+          <p className="mt-4 text-sm text-powder">Học thử ngay, không cần tài khoản: <Link href="/vocab" className="font-semibold text-white underline-offset-2 hover:underline">Từ vựng</Link> · <Link href="/grammar" className="font-semibold text-white underline-offset-2 hover:underline">Ngữ pháp</Link> · <Link href="/practice" className="font-semibold text-white underline-offset-2 hover:underline">Luyện tập</Link></p>
         </div>
-        <Image src="/logo.png" alt="hi english!" width={280} height={280} className="mx-auto rounded-3xl shadow-xl" priority />
+        <Image src="/logo.png" alt="hi english!" width={280} height={280} className="fx-float mx-auto rounded-3xl shadow-xl" priority />
       </section>
 
       <section>
         <h2 className="mb-1 text-center text-2xl font-bold">Ở hi english! có gì?</h2>
         <p className="mb-6 text-center text-denim">Mọi thứ để luyện tiếng Anh, gói gọn trong một nơi thân thiện.</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="fx-rise grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {features.map(([Icon, title, desc]) => (
-            <div key={title} className="card">
+            <div key={title} className="card card-hover">
               <div className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-powder text-denim"><Icon size={22} strokeWidth={2} /></div>
               <h3 className="font-bold">{title}</h3>
               <p className="mt-1 text-sm text-denim">{desc}</p>

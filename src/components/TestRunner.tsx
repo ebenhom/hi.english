@@ -13,6 +13,8 @@ import TtsPlayer from "./TtsPlayer";
 import SeekableAudio from "./SeekableAudio";
 import ResumePrompt from "./ResumePrompt";
 import { useProgress, type Saved } from "./useProgress";
+import Confetti from "./Confetti";
+import { sfx } from "@/lib/sfx";
 
 type T = { id: string; title: string; exam: string; skill: string; instructions: string | null; timeLimit: number | null; tips: string | null; isPlacement: boolean; sections: Section[] };
 type Result = { score: number; total: number; band: number | null; grade: number | null; attemptId: string | null; estimate: number | null; saved: boolean };
@@ -68,6 +70,7 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
     window.speechSynthesis?.cancel();
     const r = await submitObjective({ testId: test.id, answers, durationSec: elapsed, mode });
     setResult(r as Result);
+    sfx(r.total && r.score / r.total >= 0.7 ? "finish" : "click");
     prog.clear();
     setBusy(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -92,7 +95,8 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
       {result && (
         <div className="rounded-2xl bg-midnight p-6 text-center text-white">
           <div className="text-sm text-ocean">Kết quả</div>
-          <div className="text-4xl font-bold">{result.score}/{result.total} câu · {result.band != null ? `Band ${result.band.toFixed(1)}` : `${result.grade ?? 0}/10 điểm`}</div>
+          <Confetti fire={result.total > 0 && result.score / result.total >= 0.7 ? 1 : false} />
+          <div className="fx-pop text-4xl font-bold">{result.score}/{result.total} câu · {result.band != null ? `Band ${result.band.toFixed(1)}` : `${result.grade ?? 0}/10 điểm`}</div>
           {result.estimate != null && (
             <div className="mt-3">
               <p className="text-lg">Band ước tính của bạn: <b>{result.estimate.toFixed(1)}</b></p>
@@ -127,7 +131,7 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
       {isListening && !sec.audioUrl && sec.passage && (
         <div className="card space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold"><Volume2 size={16} className="text-denim" />Máy đọc transcript <span className="font-normal text-denim">(part này chưa có file audio)</span></div>
-          <TtsPlayer key={sec.id} text={sec.passage} />
+          <TtsPlayer key={sec.id} text={sec.passage} defaultAccent={sec.accent ?? "en-GB"} />
         </div>
       )}
       {sec.audioUrl && (

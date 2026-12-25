@@ -20,6 +20,7 @@ enum Skill {
   LISTENING
   WRITING
   SPEAKING
+  GENERAL // đề tự do: từ vựng, ngữ pháp, đề thi tổng hợp... (chấm tự động)
 }
 
 enum TestKind {
@@ -155,6 +156,8 @@ model Test {
   setId        String?  // thuộc bộ đề nào (nếu có)
   set          TestSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
   setOrder     Int      @default(0)
+  tags         String[] @default([]) // nhãn lọc: "Từ vựng", "Ngữ pháp", "Đề thi"...
+  grammarIds   String[] @default([]) // bài tập này gắn vào các bài ngữ pháp nào
   isPlacement  Boolean  @default(false) // bài kiểm tra đầu vào
   sampleAnswer String?
   tips         String?
@@ -218,6 +221,7 @@ model Mistake {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   source        String
   sourceUrl     String?
+  kind          String?  // VOCAB | GRAMMAR | TEST
   question      String
   yourAnswer    String?
   correctAnswer String

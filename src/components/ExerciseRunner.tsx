@@ -5,6 +5,8 @@ import { submitObjective } from "@/lib/actions/student";
 import QuestionList from "./QuestionList";
 import ResumePrompt from "./ResumePrompt";
 import { useProgress, type Saved } from "./useProgress";
+import Confetti from "./Confetti";
+import { sfx } from "@/lib/sfx";
 
 type GProg = { answers: Record<string, string> };
 
@@ -28,13 +30,15 @@ export default function ExerciseRunner({ questions, grammarLessonId, loggedIn = 
     setBusy(true);
     const r = await submitObjective({ grammarLessonId, answers, durationSec: Math.round((Date.now() - start) / 1000), mode: "practice" });
     setResult(r);
+    sfx(r.total && r.score / r.total >= 0.8 ? "finish" : "click");
     prog.clear();
     setBusy(false);
   }
   return (
     <div>
       {result && (
-        <div className={`mb-4 rounded-xl p-3 text-center font-semibold ${result.score / result.total >= 0.8 ? "bg-ok/15 text-ok" : "bg-warn/20"}`}>
+        <div className={`fx-pop mb-4 rounded-xl p-3 text-center font-semibold ${result.score / result.total >= 0.8 ? "bg-ok/15 text-ok" : "bg-warn/20"}`}>
+          <Confetti fire={result.score / result.total >= 0.8 ? 1 : false} />
           {result.score}/{result.total} câu đúng {result.score / result.total >= 0.8 ? "· Đã vững chủ điểm này!" : "· Cần đạt 80% để vững"}
         </div>
       )}
@@ -44,7 +48,7 @@ export default function ExerciseRunner({ questions, grammarLessonId, loggedIn = 
       ) : (
         <button className="btn mt-4 w-full" disabled={busy} onClick={submit}>{busy ? "Đang chấm..." : "Nộp bài"}</button>
       )}
-      {result && <p className="mt-2 text-center text-xs text-denim">Câu sai đã được lưu vào Sổ lỗi sai.</p>}
+      {result && <p className="mt-2 text-center text-xs text-denim">{loggedIn ? "Câu sai đã được lưu vào Sổ lỗi sai." : "Đăng nhập để lưu câu sai vào Sổ lỗi sai và theo dõi tiến độ."}</p>}
     </div>
   );
 }

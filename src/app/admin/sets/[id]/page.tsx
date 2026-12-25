@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronUp, ChevronDown, BookOpenText, Headphones, PenLine, Mic, Plus } from "lucide-react";
+import { ChevronUp, ChevronDown, BookOpenText, Headphones, PenLine, Mic, Plus, Shapes } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { saveTestSet, deleteTestSet, addTestToSet, removeTestFromSet, moveTestInSet } from "@/lib/actions/admin";
 import { EXAMS } from "@/lib/exams";
@@ -11,7 +11,7 @@ import VisibilityField from "@/components/VisibilityField";
 import ConfirmButton from "@/components/ConfirmButton";
 
 export const dynamic = "force-dynamic";
-const ICON = { READING: BookOpenText, LISTENING: Headphones, WRITING: PenLine, SPEAKING: Mic } as const;
+const ICON = { READING: BookOpenText, LISTENING: Headphones, WRITING: PenLine, SPEAKING: Mic, GENERAL: Shapes } as const;
 const ORDER = ["LISTENING", "READING", "WRITING", "SPEAKING"] as const;
 
 export default async function EditSet({ params }: { params: Promise<{ id: string }> }) {

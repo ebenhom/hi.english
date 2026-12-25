@@ -1,3 +1,4 @@
+import { isObjectiveSkill } from "@/lib/stats";
 import Link from "next/link";
 import StudentsOnly from "@/components/StudentsOnly";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function TakeTest({ params }: { params: Promise<{ id: strin
     <div className="space-y-4">
       {set ? <Link href={`/practice/set/${set.id}`} className="link text-sm">← Bộ đề: {set.title}</Link> : <Link href="/practice" className="link text-sm">← Luyện tập</Link>}
       {!u && <p className="rounded-lg bg-powder/60 p-3 text-sm">Bạn đang làm bài với tư cách khách: vẫn được chấm điểm nhưng kết quả không được lưu. <Link href="/login" className="link">Đăng nhập</Link></p>}
-      {t.skill === "READING" || t.skill === "LISTENING" ? (
+      {isObjectiveSkill(t.skill) ? (
         <TestRunner test={{ ...base, isPlacement: t.isPlacement }} loggedIn={!!u} saved={saved} />
       ) : (
         <ProductiveRunner test={{ ...base, sampleAnswer: t.sampleAnswer, questionType: t.questionType }} loggedIn={!!u} saved={saved} />

@@ -4,7 +4,8 @@ import { avg, roundIelts } from "./band";
 import { vnDay } from "./session";
 
 export const SKILLS = ["LISTENING", "READING", "WRITING", "SPEAKING"] as const;
-export const SKILL_LABEL: Record<string, string> = { LISTENING: "Listening", READING: "Reading", WRITING: "Writing", SPEAKING: "Speaking" };
+export const SKILL_LABEL: Record<string, string> = { LISTENING: "Listening", READING: "Reading", WRITING: "Writing", SPEAKING: "Speaking", GENERAL: "Tự do" };
+export { isObjectiveSkill } from "./sections";
 export const SKILL_COLOR: Record<string, string> = { LISTENING: "#8FB6D8", READING: "#5F86A6", WRITING: "#243A5E", SPEAKING: "#E0A100" };
 
 export async function getStudentStats(userId: string) {

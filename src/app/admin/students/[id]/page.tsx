@@ -116,7 +116,7 @@ export default async function StudentDetail({ params, searchParams }: { params: 
               <tr key={a.id}>
                 <td>{a.createdAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
                 <td><Link className="link" href={a.status === "SUBMITTED" ? `/admin/grading/${a.id}` : `/results/${a.id}`}>{a.test?.title ?? a.grammarLesson?.title ?? "–"}</Link></td>
-                <td>{a.skill ? SKILL_LABEL[a.skill] : "Ngữ pháp"}</td>
+                <td>{a.skill ? SKILL_LABEL[a.skill] : a.test ? "Tự do" : "Ngữ pháp"}</td>
                 <td>{a.total ? `${a.score}/${a.total}` : "–"}</td>
                 <td className="font-semibold">{fmtBand(a.band)}</td>
                 <td>{a.status === "SUBMITTED" ? <Link href={`/admin/grading/${a.id}`} className="badge bg-warn/20">Chấm ngay</Link> : <span className="badge bg-ok/15 text-ok">Đã chấm</span>}</td>

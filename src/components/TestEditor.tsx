@@ -1,4 +1,5 @@
 "use client";
+import { isObjectiveSkill } from "@/lib/sections";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, ChevronUp, ChevronDown, Save, ListPlus } from "lucide-react";
@@ -13,15 +14,16 @@ import { QUESTION_TEMPLATES } from "@/lib/question-templates";
 
 const uid = () => "s" + Math.random().toString(36).slice(2, 8);
 
-const PART_NAME: Record<string, string> = { READING: "Passage", LISTENING: "Part", WRITING: "Task", SPEAKING: "Part" };
+const PART_NAME: Record<string, string> = { READING: "Passage", LISTENING: "Part", WRITING: "Task", SPEAKING: "Part", GENERAL: "Phần" };
+const TAG_SUGGEST = ["Từ vựng", "Ngữ pháp", "Đề thi", "Đọc hiểu", "Phát âm", "Tổng hợp"];
 
-export default function TestEditor({ initial, students, setTitle }: { initial: TestInput; students: { id: string; name: string }[]; setTitle?: string }) {
+export default function TestEditor({ initial, students, setTitle, grammarLessons = [] }: { initial: TestInput; students: { id: string; name: string }[]; setTitle?: string; grammarLessons?: { id: string; title: string }[] }) {
   const router = useRouter();
   const [t, setT] = useState<TestInput>(initial);
   const [open, setOpen] = useState(0);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [busy, setBusy] = useState(false);
-  const objective = t.skill === "READING" || t.skill === "LISTENING";
+  const objective = isObjectiveSkill(t.skill);
   const set = (patch: Partial<TestInput>) => setT((x) => ({ ...x, ...patch }));
   const setSec = (i: number, patch: Partial<Section>) => setT((x) => ({ ...x, sections: x.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
   const addSec = () => {
@@ -53,7 +55,7 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
         </div>
         <div><label className="label">Kỹ năng</label>
           <select value={t.skill} onChange={(e) => set({ skill: e.target.value })} className="input">
-            <option value="READING">Reading</option><option value="LISTENING">Listening</option><option value="WRITING">Writing</option><option value="SPEAKING">Speaking</option>
+            <option value="READING">Reading</option><option value="LISTENING">Listening</option><option value="WRITING">Writing</option><option value="SPEAKING">Speaking</option><option value="GENERAL">Tự do (từ vựng, ngữ pháp, đề tổng hợp...)</option>
           </select>
         </div>
         <div><label className="label">Dạng</label>
@@ -68,6 +70,17 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
         )}
         <div className="md:col-span-2"><label className="label">Hướng dẫn chung</label><input value={t.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value })} className="input" /></div>
         <div className="md:col-span-2"><label className="label">Mẹo làm bài (hiện trước khi làm)</label><input value={t.tips ?? ""} onChange={(e) => set({ tips: e.target.value })} className="input" /></div>
+        <TagsField tags={t.tags ?? []} onChange={(tags) => set({ tags })} />
+        {grammarLessons.length > 0 && (
+          <details className="md:col-span-4 rounded-lg bg-cloud p-2 text-sm" open={(t.grammarIds ?? []).length > 0}>
+            <summary className="cursor-pointer font-semibold">Gắn vào bài ngữ pháp ({(t.grammarIds ?? []).length}) <span className="font-normal text-denim">– bài tập này hiện thêm ở cuối các bài ngữ pháp được chọn</span></summary>
+            <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {grammarLessons.map((g) => (
+                <label key={g.id} className="flex items-center gap-2"><input type="checkbox" checked={(t.grammarIds ?? []).includes(g.id)} onChange={(e) => set({ grammarIds: e.target.checked ? [...(t.grammarIds ?? []), g.id] : (t.grammarIds ?? []).filter((x) => x !== g.id) })} />{g.title}</label>
+              ))}
+            </div>
+          </details>
+        )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={t.published} onChange={(e) => set({ published: e.target.checked })} /> Hiển thị (bỏ tick = bản nháp)</label>
         <label className="flex items-center gap-2 text-sm md:col-span-3"><input type="checkbox" checked={t.isPlacement} onChange={(e) => set({ isPlacement: e.target.checked })} /> Dùng làm <b>bài kiểm tra đầu vào</b> (học sinh chưa biết band sẽ làm bài này để ước tính band)</label>
       </div>
@@ -97,13 +110,19 @@ export default function TestEditor({ initial, students, setTitle }: { initial: T
                   <div><label className="label">Hướng dẫn part</label><input value={s.instructions ?? ""} onChange={(e) => setSec(i, { instructions: e.target.value })} className="input" placeholder="Questions 1–10: Complete the form..." /></div>
                 </div>
                 <div>
-                  <label className="label">{t.skill === "READING" ? "Bài đọc" : t.skill === "LISTENING" ? "Transcript (học sinh xem sau khi nộp; không có audio thì máy đọc)" : t.skill === "WRITING" ? "Đề bài" : "Câu hỏi / cue card"}</label>
+                  <label className="label">{t.skill === "READING" ? "Bài đọc" : t.skill === "GENERAL" ? "Đoạn văn / hướng dẫn (không bắt buộc)" : t.skill === "LISTENING" ? "Transcript (học sinh xem sau khi nộp; không có audio thì máy đọc)" : t.skill === "WRITING" ? "Đề bài" : "Câu hỏi / cue card"}</label>
                   <textarea value={s.passage ?? ""} onChange={(e) => setSec(i, { passage: e.target.value })} rows={8} className="input text-sm" />
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <UrlOrUpload label="Audio (Listening)" value={s.audioUrl ?? ""} onChange={(v) => setSec(i, { audioUrl: v })} accept="audio/*" />
                   <UrlOrUpload label="Ảnh (biểu đồ, bản đồ...)" value={s.imageUrl ?? ""} onChange={(v) => setSec(i, { imageUrl: v })} accept="image/*" />
                 </div>
+                {t.skill === "LISTENING" && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm"><span className="label mb-0">Giọng máy đọc (khi không có audio):</span>
+                    <select value={s.accent ?? "en-GB"} onChange={(e) => setSec(i, { accent: e.target.value as "en-GB" | "en-US" })} className="input w-auto py-1"><option value="en-GB">Anh – Anh (UK)</option><option value="en-US">Anh – Mỹ (US)</option></select>
+                    <span className="text-xs text-denim">Học sinh vẫn đổi được UK/US khi nghe.</span>
+                  </div>
+                )}
                 <div>
                   <label className="label">File / link đính kèm thêm</label>
                   <FilesAndLinks files={s.files ?? []} links={s.links ?? []} onFiles={(f) => setSec(i, { files: f })} onLinks={(l) => setSec(i, { links: l })} />
@@ -216,5 +235,21 @@ function QuestionBuilder({ onAdd }: { onAdd: (line: string) => void }) {
       </div>
       <button type="button" onClick={add} className="btn btn-sm mt-3"><Plus size={14} />Thêm vào danh sách câu hỏi</button>
     </details>
+  );
+}
+
+/** Nhãn lọc ở trang Luyện tập: gõ rồi Enter, hoặc bấm nhãn gợi ý */
+function TagsField({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
+  const [v, setV] = useState("");
+  const add = (x: string) => { const k = x.trim(); if (k && !tags.includes(k)) onChange([...tags, k]); setV(""); };
+  return (
+    <div className="md:col-span-4">
+      <label className="label">Nhãn (để học sinh lọc ở trang Luyện tập)</label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tags.map((x) => <button type="button" key={x} onClick={() => onChange(tags.filter((y) => y !== x))} className="badge bg-midnight text-white" title="Bấm để bỏ">{x} ×</button>)}
+        <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(v); } }} onBlur={() => v && add(v)} className="input w-48 py-1 text-sm" placeholder="Gõ nhãn rồi Enter" />
+        {TAG_SUGGEST.filter((x) => !tags.includes(x)).map((x) => <button type="button" key={x} onClick={() => add(x)} className="badge hover:bg-powder">+ {x}</button>)}
+      </div>
+    </div>
   );
 }

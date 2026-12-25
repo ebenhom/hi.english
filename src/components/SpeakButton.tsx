@@ -1,5 +1,6 @@
 "use client";
 import { Volume2 } from "lucide-react";
+import { pickVoice } from "@/lib/tts";
 // Đọc từ bằng giọng đọc có sẵn của trình duyệt (miễn phí, không cần API)
 export function speak(text: string, accent: "en-GB" | "en-US" = "en-GB", rate = 0.9) {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
@@ -7,7 +8,7 @@ export function speak(text: string, accent: "en-GB" | "en-US" = "en-GB", rate = 
   const u = new SpeechSynthesisUtterance(text);
   u.lang = accent;
   u.rate = rate;
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === accent);
+  const voice = pickVoice(window.speechSynthesis.getVoices(), accent);
   if (voice) u.voice = voice;
   window.speechSynthesis.speak(u);
 }

@@ -14,6 +14,7 @@ export type Section = {
   questionsText?: string; // câu hỏi dạng văn bản (xem hướng dẫn nhập)
   questions?: Question[]; // câu hỏi đã phân tích
   sampleAnswer?: string;
+  accent?: "en-GB" | "en-US"; // Listening: giọng máy đọc mặc định
   recordEach?: boolean;  // Speaking: ghi âm riêng từng câu hỏi (Part 1, Part 3)
 };
 
@@ -61,3 +62,6 @@ export function buildSections(raw: Section[]): { sections: Section[]; all: Quest
   });
   return { sections, all, errors };
 }
+
+/** Đề chấm tự động (trắc nghiệm, điền từ): Reading, Listening và đề tự do */
+export const isObjectiveSkill = (s: string) => s === "READING" || s === "LISTENING" || s === "GENERAL";

@@ -43,14 +43,40 @@ export function splitTranscript(text: string): Segment[] {
 const FEMALE_VOICE = /female|zira|samantha|victoria|karen|moira|tessa|serena|susan|hazel|libby|sonia|fiona|kate|aria|jenny|emma|natasha|catherine|ava|allison|joanna|amy|salli|kimberly|google us english$/i;
 const MALE_VOICE = /\bmale|david|mark|george|daniel|alex|fred|ryan|guy|thomas|arthur|james|oliver|rishi|aaron|brian|matthew|joey|justin|eric|tom\b/i;
 
-/** Gán giọng cho từng người nói: xen kẽ nữ/nam, hoặc theo tên (Man/Woman, Mr/Mrs...) */
-export function assignVoices(segments: Segment[], voices: SpeechSynthesisVoice[]) {
-  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const female = en.filter((v) => FEMALE_VOICE.test(v.name) && !/\bmale\b/i.test(v.name.replace(/female/i, "")));
-  const male = en.filter((v) => MALE_VOICE.test(v.name) && !/female/i.test(v.name));
-  const prefer = (list: SpeechSynthesisVoice[]) => list.find((v) => /en-GB/i.test(v.lang)) ?? list[0];
-  const fVoice = prefer(female) ?? prefer(en);
-  const mVoice = prefer(male) ?? prefer(en.filter((v) => v !== fVoice)) ?? fVoice;
+export type Accent = "en-GB" | "en-US";
+
+/** Giọng "tự nhiên" (neural) có ngữ điệu tốt hơn: Edge có "... Online (Natural)", Chrome có "Google ..." */
+const NATURAL = /natural|neural|online|premium|enhanced|google/i;
+const score = (v: SpeechSynthesisVoice) => (NATURAL.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+const best = (list: SpeechSynthesisVoice[]) => [...list].sort((a, b) => score(b) - score(a))[0];
+const isAccent = (v: SpeechSynthesisVoice, accent: Accent) => v.lang.replace("_", "-").toLowerCase() === accent.toLowerCase();
+
+/** Chọn 1 giọng tốt nhất theo giọng UK/US (dùng cho đọc từ vựng) */
+export function pickVoice(voices: SpeechSynthesisVoice[], accent: Accent, gender?: "f" | "m") {
+  const en = voices.filter((v) => isAccent(v, accent));
+  const pool = gender === "f" ? en.filter(isFemale) : gender === "m" ? en.filter(isMale) : en;
+  return best(pool) ?? best(en);
+}
+const isFemale = (v: SpeechSynthesisVoice) => FEMALE_VOICE.test(v.name) && !/\bmale\b/i.test(v.name.replace(/female/i, ""));
+const isMale = (v: SpeechSynthesisVoice) => MALE_VOICE.test(v.name) && !/female/i.test(v.name);
+
+/** Ngữ điệu theo loại câu: câu hỏi lên giọng nhẹ, câu cảm thán nhanh và cao hơn một chút */
+export function prosody(text: string) {
+  const t = text.trim();
+  if (/!["')\]]*$/.test(t)) return { pitch: 0.12, rate: 0.06 };
+  if (/\?["')\]]*$/.test(t)) return { pitch: /^(do|does|did|is|are|was|were|can|could|will|would|have|has|should|may|shall)\b/i.test(t) ? 0.12 : 0.05, rate: 0 };
+  return { pitch: 0, rate: 0 };
+}
+
+/** Gán giọng cho từng người nói: xen kẽ nữ/nam, hoặc theo tên (Man/Woman, Mr/Mrs...); ưu tiên giọng UK hoặc US */
+export function assignVoices(segments: Segment[], voices: SpeechSynthesisVoice[], accent: Accent = "en-GB") {
+  const all = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const local = all.filter((v) => isAccent(v, accent));
+  const en = local.length ? local : all;
+  const female = en.filter(isFemale);
+  const male = en.filter(isMale);
+  const fVoice = best(female) ?? best(en);
+  const mVoice = best(male) ?? best(en.filter((v) => v !== fVoice)) ?? fVoice;
   const map: Record<string, { voice?: SpeechSynthesisVoice; pitch: number }> = {};
   let i = 0;
   for (const s of segments) {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpenText, Headphones, PenLine, Mic, Hourglass, CheckCircle2, Circle } from "lucide-react";
+import { BookOpenText, Headphones, PenLine, Mic, Hourglass, CheckCircle2, Circle, Shapes } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { canSee } from "@/lib/access";
@@ -11,7 +11,7 @@ import { getSections } from "@/lib/sections";
 import StudentsOnly from "@/components/StudentsOnly";
 
 export const dynamic = "force-dynamic";
-const ICON = { READING: BookOpenText, LISTENING: Headphones, WRITING: PenLine, SPEAKING: Mic } as const;
+const ICON = { READING: BookOpenText, LISTENING: Headphones, WRITING: PenLine, SPEAKING: Mic, GENERAL: Shapes } as const;
 
 export default async function SetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -29,7 +29,7 @@ export default async function VocabPage({ searchParams }: { searchParams: Promis
     const params = new URLSearchParams({ ...(sp.topic ? { topic: sp.topic } : {}), ...(sp.level ? { level: sp.level } : {}) });
     if (v) params.set(k, v); else params.delete(k);
     const active = (sp[k] ?? undefined) === v;
-    return <Link key={k + (v ?? "all")} href={`/vocab?${params}`} className={`rounded-full px-3 py-1 text-sm ${active ? "bg-midnight text-white" : "bg-white text-denim ring-1 ring-powder hover:bg-powder"}`}>{v ?? "Tất cả"}</Link>;
+    return <Link key={k + (v ?? "all")} href={`/vocab?${params}`} scroll={false} className={`chip ${active ? "chip-on" : ""}`}>{v ?? "Tất cả"}</Link>;
   };
 
   return (
@@ -45,12 +45,12 @@ export default async function VocabPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-center gap-2"><span className="w-16 text-sm font-semibold">Chủ đề</span>{chip("topic")}{topics.map((t) => chip("topic", t))}</div>
         <div className="flex flex-wrap items-center gap-2"><span className="w-16 text-sm font-semibold">Level</span>{chip("level")}{levels.map((t) => chip("level", t))}</div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="fx-rise grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sets.map((s) => {
           const learned = learnedBySet[s.id] ?? 0;
           const pct = s._count.words ? Math.round((learned / s._count.words) * 100) : 0;
           return (
-            <Link key={s.id} href={`/vocab/${s.id}`} className="card transition hover:-translate-y-0.5 hover:shadow-md">
+            <Link key={s.id} href={`/vocab/${s.id}`} className="card card-hover">
               <div className="flex flex-wrap gap-2"><span className="badge">{s.topic}</span><span className="badge bg-ocean/40">{s.level}</span>{s.exam !== "GENERAL" && <span className="badge bg-midnight text-white">{s.exam}</span>}{s.visibility !== "PUBLIC" && <span className="badge bg-warn/20">{VISIBILITY_SHORT[s.visibility]}</span>}</div>
               <h3 className="h2 mt-2">{s.title}</h3>
               {s.description && <p className="mt-1 line-clamp-2 text-sm text-denim">{s.description}</p>}

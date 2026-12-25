@@ -11,9 +11,10 @@ import { usesBand, toGrade } from "@/lib/exams";
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
 
-export async function reviewWord(wordId: string, correct: boolean) {
+export async function reviewWord(wordId: string, correct: boolean, mistake?: { mode: string; prompt: string; yourAnswer: string }) {
   const u = await getSessionUser();
   if (!u) return { box: 0 }; // khách chưa đăng nhập: không lưu tiến độ
+  if (!correct && mistake) await saveVocabMistake(u.id, wordId, mistake);
   const prev = await prisma.wordProgress.findUnique({ where: { userId_wordId: { userId: u.id, wordId } } });
   const box = correct ? Math.min(5, (prev?.box ?? 0) + 1) : 0;
   const dueAt = new Date(Date.now() + (correct ? INTERVAL_DAYS[box] * 86400000 : 10 * 60000));
@@ -25,6 +26,24 @@ export async function reviewWord(wordId: string, correct: boolean) {
   await touchActivity(u.id);
   await checkVocabAssignments(u.id, wordId);
   return { box };
+}
+
+/** Làm sai bài từ vựng → lưu vào sổ lỗi sai (mỗi từ + mỗi dạng bài chỉ giữ 1 dòng chưa xử lý) */
+async function saveVocabMistake(userId: string, wordId: string, m: { mode: string; prompt: string; yourAnswer: string }) {
+  const w = await prisma.word.findUnique({ where: { id: wordId }, include: { set: { select: { id: true, title: true } } } });
+  if (!w) return;
+  const source = `Từ vựng: ${w.set.title}`;
+  const question = `[${m.mode}] ${m.prompt}`.slice(0, 500);
+  const data = { yourAnswer: m.yourAnswer.slice(0, 200) || "(bỏ trống)", createdAt: new Date() };
+  const old = await prisma.mistake.findFirst({ where: { userId, source, question, resolved: false }, select: { id: true } });
+  if (old) await prisma.mistake.update({ where: { id: old.id }, data });
+  else await prisma.mistake.create({
+    data: {
+      userId, kind: "VOCAB", source, sourceUrl: `/vocab/${w.set.id}`, question, ...data,
+      correctAnswer: `${w.word}${w.ipa ? ` ${w.ipa}` : ""} – ${w.meaningVi}`,
+      explanation: w.example ? `Ví dụ: ${w.example}` : w.definition,
+    },
+  });
 }
 
 export async function addPersonalWord(fd: FormData) {
@@ -51,15 +70,17 @@ export async function submitObjective(input: { testId?: string; grammarLessonId?
   let ielts = false;
   let placement = false;
   let sourceUrl = "";
+  let testTags: string[] = [];
   if (input.testId) {
     const t = await prisma.test.findUnique({ where: { id: input.testId } });
     if (!t || !canSee(t, u)) throw new Error("Không tìm thấy đề");
     questions = t.questions as unknown as Question[];
     placement = t.isPlacement;
-    skill = t.skill === "LISTENING" ? "LISTENING" : "READING";
+    skill = t.skill === "LISTENING" ? "LISTENING" : t.skill === "READING" ? "READING" : null; // đề tự do không tính vào điểm 4 kỹ năng
     ielts = usesBand(t.exam);
     source = t.title;
     sourceUrl = `/practice/${t.id}`;
+    testTags = t.tags;
   } else if (input.grammarLessonId) {
     const g = await prisma.grammarLesson.findUnique({ where: { id: input.grammarLessonId } });
     if (!g || !canSee(g, u)) throw new Error("Không tìm thấy bài");
@@ -90,7 +111,7 @@ export async function submitObjective(input: { testId?: string; grammarLessonId?
   if (wrong.length) {
     await prisma.mistake.createMany({
       data: wrong.map((q) => ({
-        userId: u.id, source, sourceUrl,
+        userId: u.id, source, sourceUrl, kind: input.grammarLessonId ? "GRAMMAR" : (testTags.includes("Ngữ pháp") ? "GRAMMAR" : testTags.includes("Từ vựng") ? "VOCAB" : "TEST"),
         question: q.prompt || "(câu hỏi)",
         yourAnswer: answerLabel(q, input.answers[q.id]),
         correctAnswer: answerLabel(q, q.answer?.split("/")[0]),
@@ -235,4 +256,11 @@ export async function changePassword(fd: FormData) {
   if (!pw) return;
   await prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(pw, 10) } });
   revalidatePath("/profile");
+}
+
+/** Đánh dấu đã hiểu mọi lỗi của 1 bài */
+export async function resolveMistakesOf(source: string) {
+  const u = await requireUser();
+  await prisma.mistake.updateMany({ where: { userId: u.id, source, resolved: false }, data: { resolved: true } });
+  revalidatePath("/mistakes");
 }

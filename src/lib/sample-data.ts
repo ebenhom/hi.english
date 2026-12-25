@@ -282,6 +282,40 @@ const TEMPLATES = [
 // Đề nhiều part (dùng sections)
 const SECTION_TESTS = [
   {
+    exam: "GENERAL", title: "Đề từ vựng tổng hợp: Education & Environment", skill: "GENERAL", kind: "PRACTICE", questionType: "Từ vựng", timeLimit: 10,
+    visibility: "PUBLIC", tags: ["Từ vựng"],
+    instructions: "Đề tự do: ôn lại từ vựng 2 chủ đề, chấm tự động.",
+    sections: [
+      {
+        id: "v1", title: "Phần 1: Chọn từ đúng",
+        questionsText: `MCQ | Students who have finished university are called ____. | graduates;pupils;tutors;lecturers | A | graduate = người đã tốt nghiệp.
+MCQ | Cutting down forests is called ____. | pollution;deforestation;recycling;erosion | B |
+MCQ | A person who teaches at a university is a ____. | lecturer;principal;classmate;tutor | A |
+MULTI | Which TWO words are about the environment? | curriculum; emissions; tuition; habitat | B,D | emissions = khí thải, habitat = môi trường sống`,
+      },
+      {
+        id: "v2", title: "Phần 2: Điền từ",
+        questionsText: `CLOZE | Complete the text. Use the words in the box. | A. renewable; B. tuition; C. scholarship; D. waste
+Many students apply for a {C} because university {B} fees are high.
+Cities should reduce plastic {D} and use more {A} energy.
+END`,
+      },
+    ],
+  },
+  {
+    exam: "GENERAL", title: "Ôn tập ngữ pháp tổng hợp: thì và bị động", skill: "GENERAL", kind: "PRACTICE", questionType: "Ngữ pháp tổng hợp",
+    visibility: "PUBLIC", tags: ["Ngữ pháp"], grammarTitles: ["Hiện tại hoàn thành và Quá khứ đơn", "Câu bị động (Passive voice)"],
+    sections: [
+      {
+        id: "m1", title: "Trộn 2 chủ điểm",
+        questionsText: `MCQ | The bridge ____ in 1990. | built;was built;has built;has been built | B | Mốc quá khứ 1990 + bị động → was built.
+MCQ | I ____ this film three times. | saw;have seen;am seeing;was seen | B | Kinh nghiệm đến hiện tại → hiện tại hoàn thành.
+GAP | English ____ (speak) all over the world. | | is spoken | Bị động hiện tại đơn.
+GAP | She ____ (not finish) her homework yet. | | hasn't finished/has not finished | "yet" → hiện tại hoàn thành.`,
+      },
+    ],
+  },
+  {
     exam: "GENERAL", title: "Kiểm tra đầu vào (ước tính band)", skill: "READING", kind: "MOCK", questionType: "Ngữ pháp, từ vựng, đọc hiểu", timeLimit: 15,
     isPlacement: true, visibility: "PUBLIC",
     instructions: "Làm hết 2 phần, không dùng từ điển. Kết quả dùng để ước tính band hiện tại của bạn.",
@@ -355,7 +389,9 @@ export async function seedSampleData(prisma: PrismaClient) {
     if (await prisma.test.findFirst({ where: { title: t.title } })) continue;
     const { sections, all } = buildSections(t.sections as any);
     const first = sections[0];
-    await prisma.test.create({ data: { ...(t as any), sections: sections as any, questions: all as any, passage: first.passage ?? null, published: true } });
+    const { grammarTitles, ...rest } = t as any;
+    const grammarIds = grammarTitles ? (await prisma.grammarLesson.findMany({ where: { title: { in: grammarTitles } }, select: { id: true } })).map((g) => g.id) : [];
+    await prisma.test.create({ data: { ...rest, grammarIds, sections: sections as any, questions: all as any, passage: first.passage ?? null, published: true } });
   }
   // bộ đề mẫu 4 kỹ năng (gom 4 bài IELTS mẫu)
   if (!(await prisma.testSet.findFirst({ where: { title: "IELTS Mini Test – 4 kỹ năng" } }))) {

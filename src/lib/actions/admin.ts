@@ -1,11 +1,12 @@
 "use server";
+import { isObjectiveSkill } from "@/lib/stats";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireRoot } from "@/lib/session";
 import { isRoot } from "@/lib/config";
-import { parseQuestions, isScored } from "@/lib/questions";
+import { parseQuestions, isScored, questionsToText, type Question } from "@/lib/questions";
 import { roundIelts } from "@/lib/band";
 import { seedSampleData } from "@/lib/sample-data";
 import { buildSections, Section } from "@/lib/sections";
@@ -170,6 +171,8 @@ export type TestInput = {
   id?: string; title: string; exam: string; skill: string; kind: string; questionType?: string; timeLimit?: number | null;
   instructions?: string; tips?: string; sampleAnswer?: string; visibility: string; allowedUserIds: string[]; isPlacement: boolean; published: boolean;
   setId?: string | null; // thuộc bộ đề
+  tags?: string[];       // nhãn lọc ở trang Luyện tập
+  grammarIds?: string[]; // gắn vào bài ngữ pháp (hiện ở mục "Bài tập thêm" của bài đó)
   sections: Section[];
 };
 
@@ -177,10 +180,10 @@ export async function saveTestJson(input: TestInput): Promise<{ error?: string; 
   await requireAdmin();
   if (!input.title.trim()) return { error: "Chưa nhập tên đề" };
   if (!input.sections.length) return { error: "Đề cần ít nhất 1 part" };
-  const objective = input.skill === "READING" || input.skill === "LISTENING";
+  const objective = isObjectiveSkill(input.skill);
   const { sections, all, errors } = buildSections(input.sections);
   if (objective && errors.length) return { error: errors.join("\n") };
-  if (objective && !all.some(isScored)) return { error: "Đề Reading/Listening cần ít nhất 1 câu hỏi có đáp án" };
+  if (objective && !all.some(isScored)) return { error: "Đề chấm tự động cần ít nhất 1 câu hỏi có đáp án" };
   const first = sections[0];
   // đề trong bộ đề dùng chung chế độ hiển thị của bộ đề
   const tset = input.setId ? await prisma.testSet.findUnique({ where: { id: input.setId } }) : null;
@@ -191,6 +194,7 @@ export async function saveTestJson(input: TestInput): Promise<{ error?: string; 
     tips: input.tips || null, sampleAnswer: input.sampleAnswer || null, ...vis,
     setId: tset?.id ?? null, ...(tset && !input.id ? { setOrder: await prisma.test.count({ where: { setId: tset.id } }) } : {}),
     isPlacement: !!input.isPlacement, published: !!input.published,
+    tags: [...new Set((input.tags ?? []).map((x) => x.trim()).filter(Boolean))], grammarIds: input.grammarIds ?? [],
     // các cột cũ giữ theo part đầu tiên (tương thích bản trước)
     passage: first.passage || null, audioUrl: first.audioUrl || null, imageUrl: first.imageUrl || null,
     questions: (objective ? all : []) as any, sections: sections as any,
@@ -198,6 +202,7 @@ export async function saveTestJson(input: TestInput): Promise<{ error?: string; 
   const t = input.id ? await prisma.test.update({ where: { id: input.id }, data }) : await prisma.test.create({ data });
   revalidatePath("/admin/tests");
   revalidatePath(`/practice/${t.id}`);
+  for (const g of t.grammarIds) revalidatePath(`/grammar/${g}`);
   if (tset) revalidatePath(`/admin/sets/${tset.id}`);
   return { ok: `Đã lưu: ${sections.length} part, ${all.filter(isScored).length} câu hỏi chấm tự động`, id: t.id };
 }
@@ -427,4 +432,60 @@ export async function adminSetTaskDone(assignmentId: string, userId: string, don
   if (done) await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId, userId } }, update: {}, create: { assignmentId, userId, byAdmin: true } });
   else await prisma.assignmentDone.deleteMany({ where: { assignmentId, userId } });
   revalidatePath(`/admin/students/${userId}`);
+}
+
+// ---------- Thêm bài tập cho bài ngữ pháp có sẵn ----------
+/** Thêm câu hỏi vào cuối phần bài tập của 1 bài ngữ pháp (không phải nhập lại lý thuyết) */
+export async function appendGrammarExercises(_: SaveState, fd: FormData): Promise<SaveState> {
+  await requireAdmin();
+  const g = await prisma.grammarLesson.findUnique({ where: { id: s(fd, "lessonId") } });
+  if (!g) return { error: "Chọn bài ngữ pháp" };
+  const add = parseQuestions(s(fd, "exercises"));
+  if (add.errors.length) return { error: add.errors.join("\n") };
+  if (!add.questions.some(isScored)) return { error: "Chưa có câu hỏi nào có đáp án" };
+  // ghép văn bản cũ + mới rồi đọc lại để mã câu hỏi không bị trùng
+  const text = [questionsToText(g.exercises as unknown as Question[]), s(fd, "exercises")].filter(Boolean).join("\n");
+  const { questions, errors } = parseQuestions(text);
+  if (errors.length) return { error: errors.join("\n") };
+  await prisma.grammarLesson.update({ where: { id: g.id }, data: { exercises: questions as any } });
+  revalidatePath("/admin/grammar");
+  revalidatePath(`/grammar/${g.id}`);
+  return { ok: `Đã thêm ${add.questions.filter(isScored).length} câu vào "${g.title}" (bài này giờ có ${questions.filter(isScored).length} câu)` };
+}
+
+/** Tạo bài tập tổng hợp trộn câu hỏi của nhiều bài ngữ pháp (thành đề "Tự do" ở trang Luyện tập) */
+export async function createGrammarMix(_: SaveState, fd: FormData): Promise<SaveState> {
+  await requireAdmin();
+  const ids = fd.getAll("lessonIds").map(String).filter(Boolean);
+  const title = s(fd, "title");
+  if (!title) return { error: "Chưa nhập tên bài tập" };
+  if (!ids.length) return { error: "Chọn ít nhất 1 bài ngữ pháp" };
+  const perLesson = parseInt(s(fd, "perLesson")) || 0; // 0 = lấy hết
+  const copy = fd.get("copy") === "on";
+  const extra = s(fd, "extra");
+  const lessons = await prisma.grammarLesson.findMany({ where: { id: { in: ids } }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
+  const sections: Section[] = [];
+  if (copy) {
+    for (const l of lessons) {
+      let qs = (l.exercises as unknown as Question[]).filter((q) => q.type !== "HEADER" && !q.group); // khối CLOZE tính là 1 đơn vị
+      if (perLesson > 0) qs = [...qs].sort(() => Math.random() - 0.5).slice(0, perLesson);
+      if (qs.length) sections.push({ id: `g${sections.length + 1}`, title: l.title, questionsText: questionsToText(qs), files: [], links: [] });
+    }
+  }
+  if (extra) sections.push({ id: `g${sections.length + 1}`, title: copy ? "Câu hỏi thêm" : "Bài tập", questionsText: extra, files: [], links: [] });
+  if (!sections.length) return { error: "Bài tập đang trống: tích \"Chép câu có sẵn\" hoặc gõ thêm câu hỏi" };
+  const { sections: built, all, errors } = buildSections(sections);
+  if (errors.length) return { error: errors.join("\n") };
+  const vis = s(fd, "visibility") || "PUBLIC";
+  const t = await prisma.test.create({
+    data: {
+      title, exam: "GENERAL", skill: "GENERAL", kind: "PRACTICE", questionType: "Ngữ pháp tổng hợp",
+      tags: ["Ngữ pháp", ...new Set(lessons.map((l) => l.topic))], grammarIds: lessons.map((l) => l.id),
+      visibility: vis, allowedUserIds: vis === "SELECTED" ? fd.getAll("allowedUserIds").map(String).filter(Boolean) : [],
+      questions: all as any, sections: built as any, published: true,
+    },
+  });
+  revalidatePath("/practice");
+  for (const l of lessons) revalidatePath(`/grammar/${l.id}`);
+  redirect(`/admin/tests/${t.id}`);
 }

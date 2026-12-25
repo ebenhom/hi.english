@@ -216,12 +216,16 @@ Lịch nhắc tự động nằm trong file `vercel.json` (`0 12 * * *` là 12h 
 
 **Thêm nội dung**
 - **Bộ từ vựng**: tạo bộ theo chủ đề + level, rồi thêm từng từ hoặc copy cả bảng từ Excel/Google Sheets dán vào ô "Nhập hàng loạt". Thứ tự cột: từ, IPA, từ loại, nghĩa Việt, định nghĩa Anh, ví dụ, collocation, đồng/trái nghĩa, word family, link ảnh.
-- **Ngữ pháp**: viết lý thuyết bằng Markdown (`## Tiêu đề`, `**đậm**`, bảng), thêm link YouTube, bài tập theo mẫu câu hỏi bên dưới.
+- **Ngữ pháp**: viết lý thuyết bằng Markdown (`## Tiêu đề`, `**đậm**`, bảng), thêm link YouTube, bài tập theo mẫu câu hỏi bên dưới. Học sinh lọc bài theo **Chủ điểm** và **Level** (lấy từ 2 ô cùng tên khi tạo bài).
+  - **Thêm bài tập vào bài có sẵn** (Quản trị → Ngữ pháp, khung bên trái): chọn bài, dán câu hỏi → câu mới nối vào cuối phần bài tập, không phải nhập lại lý thuyết.
+  - **Bài tập tổng hợp nhiều bài** (khung bên phải): đặt tên, tích các bài ngữ pháp muốn trộn, chọn chép câu có sẵn (có thể lấy ngẫu nhiên N câu mỗi bài) và/hoặc gõ thêm câu trộn nhiều chủ điểm → web tạo 1 đề **Tự do** có nhãn "Ngữ pháp", hiện ở mục **Bài tập thêm** cuối các bài đã chọn, ở trang Ngữ pháp và trang Luyện tập.
 - **Đề & bài luyện** (**Quản trị → Đề & bài luyện → + Reading/Listening/Writing/Speaking**):
+  - **Kỹ năng Tự do** (nút **+ Tự do**): đề không thuộc 4 kỹ năng, ví dụ đề từ vựng, đề ngữ pháp, đề thi tổng hợp. Dùng mọi dạng câu chấm tự động, nhiều phần, có thể kèm đoạn văn/ảnh/audio. Điểm thang 10, không tính vào band 4 kỹ năng. Ô **Gắn vào bài ngữ pháp** để đề hiện ở cuối bài ngữ pháp đó.
+  - **Nhãn**: gõ nhãn rồi Enter (hoặc bấm nhãn gợi ý: Từ vựng, Ngữ pháp, Đề thi...). Trang Luyện tập có hàng lọc **Nhãn**. Câu sai ở đề có nhãn "Từ vựng"/"Ngữ pháp" vào đúng mục đó trong Sổ lỗi sai.
   - **Loại đề**: *Luyện chung* (chấm thang 10), *IELTS* (quy đổi band 0–9, chấm Writing/Speaking theo 4 tiêu chí), hoặc *TOEIC, VSTEP, Cambridge* (thang 10).
   - **Nhiều part trong 1 đề**: bấm **Thêm passage/part/task**. Ví dụ đề Listening full 4 part, Reading 3 passage, Writing Task 1 + Task 2. Mỗi part có: tên, hướng dẫn, bài đọc/transcript/đề, **audio** và **ảnh** (dán link hoặc bấm Tải lên), **file/link đính kèm thêm** (PDF, Drive, Docs…), câu hỏi riêng. Có nút lên/xuống để sắp xếp.
   - **Đặt đáp án**: mở **Thêm câu hỏi bằng form** → chọn loại câu, nhập câu hỏi, các lựa chọn, đáp án đúng, giải thích → **Thêm vào danh sách**. Hoặc gõ thẳng theo mẫu bên dưới. Học sinh nộp bài là **tự chấm điểm** (band hoặc thang 10), sau đó hiện **bảng đáp án và giải thích ở cuối bài**, chia theo từng part.
-  - **Listening**: ảnh (bản đồ, sơ đồ) hiện ngay khi làm bài; transcript chỉ hiện sau khi nộp. Có file audio thì học sinh tua được thanh audio. Chưa có audio thì máy đọc transcript: gõ hội thoại dạng `A: Hello` / `B: Hi` (hoặc `Man:`, `Woman:`, `Receptionist:`...) thì máy **không đọc tên A, B** và đổi giọng theo từng người (nam/nữ xen kẽ; `Man`/`Woman` thì đúng giọng). Học sinh tua theo từng câu và chỉnh tốc độ. Giọng hay nhất trên Chrome/Edge; máy chỉ có 1 giọng thì web đổi cao độ để phân biệt 2 người.
+  - **Listening**: ảnh (bản đồ, sơ đồ) hiện ngay khi làm bài; transcript chỉ hiện sau khi nộp. Có file audio thì học sinh tua được thanh audio. Chưa có audio thì máy đọc transcript: gõ hội thoại dạng `A: Hello` / `B: Hi` (hoặc `Man:`, `Woman:`, `Receptionist:`...) thì máy **không đọc tên A, B** và đổi giọng theo từng người (nam/nữ xen kẽ; `Man`/`Woman` thì đúng giọng). Học sinh tua theo từng câu và chỉnh tốc độ. Có giọng **UK và US**: chọn giọng mặc định cho từng part trong ô "Giọng máy đọc", học sinh vẫn bấm đổi UK/US khi nghe. Web ưu tiên giọng "tự nhiên" (Natural/Neural) và lên giọng ở câu hỏi, câu cảm thán cho có ngữ điệu. Giọng hay nhất trên **Edge** (có giọng Microsoft ... Online (Natural) miễn phí) rồi tới Chrome; máy chỉ có 1 giọng thì web đổi cao độ để phân biệt 2 người. Giọng AI cảm xúc như người thật cần dịch vụ trả phí, nên với đề quan trọng hãy tải file audio thật lên.
   - **Speaking Part 1 và Part 3**: mỗi câu hỏi (mỗi dòng trong ô câu hỏi) có **nút ghi âm riêng**. Tên đề có chữ "Part 1"/"Part 3" thì tự bật; hoặc tích **Ghi âm riêng từng câu hỏi** ở part đó. Giáo viên nghe từng câu và kéo tua được khi chấm.
   - **Writing/Speaking**: học sinh viết/ghi âm trực tiếp từng task, hoặc **tải file lên** (ảnh bài viết tay, Word, ghi âm, video) / **gắn link** (Drive, Docs). Bài chuyển sang **chờ giáo viên chấm**. Mỗi task có ô **bài mẫu** để học sinh xem sau khi nộp.
 
@@ -256,6 +260,12 @@ MULTI | Which TWO activities does the speaker recommend? | swimming; running; da
 - `MULTI`: mỗi chữ cái đúng được 1 điểm (như đề thật, câu "choose TWO" tính 2 câu); chọn thừa số đáp án thì 0 điểm.
 
 **Chấm bài**: **Chấm bài** → chọn bài Writing/Speaking → đọc bài, nghe ghi âm, mở file/link học sinh nộp (hiện theo từng task) → đề IELTS thì chọn điểm 4 tiêu chí (band tự tính), bài luyện chung thì cho điểm thang 10 → viết nhận xét (bấm các câu nhận xét mẫu để chèn nhanh) → **Lưu**. Học sinh thấy ngay ở mục **Kết quả**.
+
+**Từ vựng cho học sinh**: nhóm *Học* (Danh sách, Flashcard), *Luyện* (Từ → Nghĩa, Nghĩa → Từ, Nghe & gõ không gợi ý, Điền vào câu, Phát âm), *Trò chơi* (Ghép từ, Xếp chữ, Đúng hay sai 60 giây, Lật thẻ trí nhớ). Có âm thanh hiệu ứng (nút **Âm thanh: bật/tắt**). Câu sai ở các phần Luyện và Trò chơi được lưu vào Sổ lỗi sai (khi đã đăng nhập).
+
+**Sổ lỗi sai**: chia theo mục Từ vựng / Ngữ pháp / Luyện tập, mỗi bài đã luyện là 1 thẻ (số lỗi chưa xử lý, ngày gần nhất). Bấm vào thẻ để xem chi tiết, **Làm lại bài** hoặc **Đã hiểu tất cả**.
+
+**Không cần đăng nhập**: nội dung để *Công khai* thì khách vào học và làm bài ngay (từ vựng, ngữ pháp, luyện tập, đề tự do), được chấm điểm; đăng nhập thì mới lưu tiến độ, sổ lỗi sai và kết quả.
 
 **Theo dõi**: **Dashboard lớp** hiện band trung bình từng kỹ năng, overall, % bài giao đã làm, cảnh báo học sinh bỏ học quá 3 ngày. Bấm vào tên học sinh để xem biểu đồ, ngày thi (đã tính lùi), task đã/chưa làm, dạng câu hay sai và tải báo cáo CSV (mở bằng Excel) gửi phụ huynh.
 
