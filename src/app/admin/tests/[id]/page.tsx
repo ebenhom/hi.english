@@ -30,11 +30,33 @@ export default async function EditTest({ params, searchParams }: { params: Promi
         visibility: "PUBLIC", allowedUserIds: [], setId: tset?.id ?? null, isPlacement: false, published: true,
         sections: [{ id: "s1", title: `${({ READING: "Passage", LISTENING: "Part", WRITING: "Task", SPEAKING: "Part", GENERAL: "Phần" } as Record<string, string>)[sp.skill || "READING"] ?? "Part"} 1`, questionsText: "", files: [], links: [] }],
       };
+  const results = t ? await prisma.attempt.findMany({ where: { testId: t.id }, orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true, email: true } } } }) : [];
   return (
     <div className="space-y-4">
       {tset ? <Link href={`/admin/sets/${tset.id}`} className="link text-sm">← Bộ đề: {tset.title}</Link> : <Link href="/admin/tests" className="link text-sm">← Đề & bài luyện</Link>}
       <h1 className="h1">{t ? `Sửa: ${t.title}` : "Tạo đề mới"}</h1>
       <TestEditor initial={initial} students={students} setTitle={tset?.title} grammarLessons={grammarLessons} />
+      {t && results.length > 0 && (
+        <div className="card overflow-x-auto">
+          <h2 className="h2 mb-2">Bài làm của học sinh ({results.length})</h2>
+          <table className="table">
+            <thead><tr><th>Ngày</th><th>Học sinh</th><th>Chế độ</th><th>Điểm</th><th>Câu sai</th><th>Band / điểm</th><th></th></tr></thead>
+            <tbody>
+              {results.map((r) => (
+                <tr key={r.id}>
+                  <td className="whitespace-nowrap">{r.createdAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
+                  <td>{r.user.name || r.user.email}</td>
+                  <td>{r.mode === "exam" ? "Exam" : "Practice"}</td>
+                  <td>{r.total ? `${r.score}/${r.total}` : "–"}</td>
+                  <td className={r.total && r.total - (r.score ?? 0) > 0 ? "font-semibold text-bad" : "text-ok"}>{r.total ? r.total - (r.score ?? 0) : "–"}</td>
+                  <td className="font-semibold">{r.band != null ? r.band.toFixed(1) : r.grade != null ? `${r.grade}/10` : r.status === "SUBMITTED" ? "Chờ chấm" : "–"}</td>
+                  <td><Link href={r.status === "SUBMITTED" ? `/admin/grading/${r.id}` : `/results/${r.id}${r.total ? "?wrong=1" : ""}`} className="link">{r.status === "SUBMITTED" ? "Chấm" : "Xem câu sai"}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {t && (
         <div className="flex gap-3">
           <Link href={`/practice/${t.id}`} className="btn-secondary">Xem như học sinh</Link>

@@ -91,7 +91,7 @@ async function getAssignmentsForRaw(userId: string) {
           : false;
     const done = auto || a.done.length > 0;
     const href = a.test ? `/practice/${a.test.id}` : a.testSet ? `/practice/set/${a.testSet.id}` : a.grammarLesson ? `/grammar/${a.grammarLesson.id}` : a.vocabSet ? `/vocab/${a.vocabSet.id}` : a.link || "";
-    // việc khác: xong khi học sinh nộp bài làm; bộ từ: xong khi học hết các từ
+    // bộ từ: xong khi làm hết các dạng luyện + trò chơi của bộ (completeVocabMode)
     // việc khác (không có bài trên web): học sinh nộp bài/minh chứng để hoàn thành
     const manual = a.kind === "CUSTOM" || (!a.testId && !a.grammarLessonId && !a.testSetId && !a.vocabSetId);
     const submission = a.done[0] ?? null;

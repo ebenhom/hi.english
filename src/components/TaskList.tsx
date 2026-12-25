@@ -41,7 +41,7 @@ export default function TaskList({ tasks, adminFor, empty = "Chưa có task nào
               </div>
               {a.note && <p className="mt-0.5 whitespace-pre-line text-xs text-denim">{a.note}</p>}
               {a.link && a.href !== a.link && <a href={a.link} target="_blank" rel="noreferrer" className="link text-xs">Tài liệu kèm theo</a>}
-              {a.kind === "VOCAB" && !a.done && <p className="text-xs text-denim">Tự hoàn thành khi bạn ôn hết các từ trong bộ (flashcard, trắc nghiệm...).</p>}
+              {a.kind === "VOCAB" && !a.done && <p className="text-xs text-denim">Tự hoàn thành khi bạn làm hết các dạng Luyện và Trò chơi của bộ từ.</p>}
               {sub && (sub.note || (sub.files as Attachment[] | null)?.length || (sub.links as string[] | null)?.length) ? (
                 <div className="mt-1 rounded-lg bg-cloud p-2 text-xs">
                   <b>Bài đã nộp {fmtDate(sub.doneAt)}:</b> {sub.note && <span className="whitespace-pre-line">{sub.note}</span>}

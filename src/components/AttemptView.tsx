@@ -6,7 +6,7 @@ import type { Response } from "@/lib/actions/student";
 import { AttachmentList } from "./FilePicker";
 import SeekableAudio from "./SeekableAudio";
 
-export default function AttemptView({ a }: { a: any }) {
+export default function AttemptView({ a, forAdmin = false, onlyWrong = false, wrongHref, allHref }: { a: any; forAdmin?: boolean; onlyWrong?: boolean; wrongHref?: string; allHref?: string }) {
   const qs: Question[] = (a.test?.questions ?? a.grammarLesson?.exercises ?? []) as Question[];
   const answers = (a.answers ?? {}) as Record<string, string>;
   const { no } = numbering(qs);
@@ -91,11 +91,17 @@ export default function AttemptView({ a }: { a: any }) {
 
       {qs.length > 0 && a.answers && (
         <div className="card overflow-x-auto">
-          <h2 className="h2 mb-3">Chi tiết câu trả lời</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="h2">Chi tiết câu trả lời</h2>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {(() => { const sc = qs.filter(isScored); const wrong = sc.filter((q) => !isCorrect(q, answers[q.id])).length; return <><span className="badge bg-ok/15 text-ok">Đúng {sc.length - wrong}</span><span className="badge bg-bad/15 text-bad">Sai {wrong}</span></>; })()}
+              {wrongHref && allHref && <a href={onlyWrong ? allHref : wrongHref} className="link">{onlyWrong ? "Xem tất cả câu" : "Chỉ xem câu sai"}</a>}
+            </div>
+          </div>
           <table className="table">
-            <thead><tr><th>#</th><th>Câu hỏi</th><th>Bạn chọn</th><th>Đáp án</th></tr></thead>
+            <thead><tr><th>#</th><th>Câu hỏi</th><th>{forAdmin ? "Học sinh chọn" : "Bạn chọn"}</th><th>Đáp án</th></tr></thead>
             <tbody>
-              {qs.filter(isScored).map((q) => {
+              {qs.filter(isScored).filter((q) => !onlyWrong || !isCorrect(q, answers[q.id])).map((q) => {
                 const ok = isCorrect(q, answers[q.id]);
                 const n = no[q.id];
                 return (

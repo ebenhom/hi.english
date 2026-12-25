@@ -261,15 +261,21 @@ MULTI | Which TWO activities does the speaker recommend? | swimming; running; da
 
 **Chấm bài**: **Chấm bài** → chọn bài Writing/Speaking → đọc bài, nghe ghi âm, mở file/link học sinh nộp (hiện theo từng task) → đề IELTS thì chọn điểm 4 tiêu chí (band tự tính), bài luyện chung thì cho điểm thang 10 → viết nhận xét (bấm các câu nhận xét mẫu để chèn nhanh) → **Lưu**. Học sinh thấy ngay ở mục **Kết quả**.
 
-**Từ vựng cho học sinh**: nhóm *Học* (Danh sách, Flashcard), *Luyện* (Từ → Nghĩa, Nghĩa → Từ, Nghe & gõ không gợi ý, Điền vào câu, Phát âm), *Trò chơi* (Ghép từ, Xếp chữ, Đúng hay sai 60 giây, Lật thẻ trí nhớ). Có âm thanh hiệu ứng (nút **Âm thanh: bật/tắt**). Câu sai ở các phần Luyện và Trò chơi được lưu vào Sổ lỗi sai (khi đã đăng nhập).
+**Từ vựng cho học sinh**: nhóm *Học* (Danh sách, Flashcard), *Luyện* (Từ → Nghĩa, Nghĩa → Từ, Nghe & gõ không gợi ý, Điền vào câu, Phát âm), *Trò chơi* (Ghép từ, Xếp chữ, Đúng hay sai 60 giây, Lật thẻ trí nhớ). Có âm thanh hiệu ứng (nút **Âm thanh: bật/tắt**). Câu sai ở các phần Luyện và Trò chơi được lưu vào Sổ lỗi sai (khi đã đăng nhập). **Hoàn thành bộ từ** = làm hết 1 lượt mỗi dạng Luyện và Trò chơi (thanh tiến độ "Hoàn thành bộ từ: x/9 dạng", dạng đã làm có dấu ✓); bấm "Đã thuộc" ở flashcard không tính. Task giao bộ từ tự xong khi hoàn thành bộ sau ngày giao.
 
 **Chế độ Practice và Exam (Listening)**: Practice tua audio, nghe lại thoải mái. Exam giống thi thật: chỉ có nút **Bắt đầu nghe**, audio (hoặc máy đọc) phát 1 lần, không tạm dừng, không tua, tải lại trang cũng không nghe lại được. Nộp bài xong thì được tua để xem lại.
 
-**Cho vui**: âm thanh hiệu ứng ở phần từ vựng (đúng liên tiếp từ 3 câu hiện "Combo x3 🔥" và nhạc lên cao dần), bạn đồng hành ở trang Tổng quan (lời chào theo giờ, chuỗi ngày học, mẹo học, **Từ của ngày**; bấm vào linh vật để đổi mẹo), tuyết rơi dịp Giáng sinh – đầu năm và hoa mai dịp Tết (tắt bằng nút ở chân trang), trang 404 dễ thương. Máy bật "giảm chuyển động" thì hiệu ứng tự tắt.
+**Cho vui**: âm thanh hiệu ứng ở phần từ vựng (đúng liên tiếp từ 3 câu hiện "Combo x3 🔥" và nhạc lên cao dần), bạn đồng hành ở trang Tổng quan (lời chào theo giờ, chuỗi ngày học, mẹo học, **Từ của ngày**; bấm vào linh vật để đổi mẹo), hiệu ứng theo mùa quanh năm: tuyết (Giáng sinh – giữa tháng 1), hoa mai/đào (Tết), hoa xuân (tháng 2–4), bong bóng (hè), lá thu (tháng 9–11); bật/tắt bằng nút ở chân trang, trang 404 dễ thương. Máy bật "giảm chuyển động" thì hiệu ứng tự tắt.
 
 **Sổ lỗi sai**: chia theo mục Từ vựng / Ngữ pháp / Luyện tập, mỗi bài đã luyện là 1 thẻ (số lỗi chưa xử lý, ngày gần nhất). Bấm vào thẻ để xem chi tiết, **Làm lại bài** hoặc **Đã hiểu tất cả**.
 
 **Không cần đăng nhập**: nội dung để *Công khai* thì khách vào học và làm bài ngay (từ vựng, ngữ pháp, luyện tập, bài tập), được chấm điểm; đăng nhập thì mới lưu tiến độ, sổ lỗi sai và kết quả.
+
+**Kết quả và nhận xét** (học sinh): 4 ô tổng hợp (từ đã thuộc, ngữ pháp đã học/đã vững, số đề đã luyện, nhận xét của giáo viên) và 3 thẻ **Đề và bài luyện / Từ vựng / Ngữ pháp**; bấm từng bài để xem lại chi tiết.
+
+**Lộ trình** (học sinh): lịch theo tháng, mỗi ngày đánh dấu 🌱 đã học, ✓ task đã xong, ○ task cần làm (đỏ = quá hạn), ✎ số bài đã luyện. Bấm 1 ngày để xem task của ngày và các bài đã làm hôm đó.
+
+**Xem câu sai của học sinh** (giáo viên): trang chi tiết học sinh có cột **Câu sai** (bấm "x câu · xem" để mở bài làm, chỉ hiện câu sai, ghi rõ học sinh chọn gì và đáp án đúng) và mục **Sổ lỗi sai của học sinh** gom theo bài. Trang sửa từng đề có bảng **Bài làm của học sinh** (ai làm, điểm, số câu sai).
 
 **Theo dõi**: **Dashboard lớp** hiện band trung bình từng kỹ năng, overall, % bài giao đã làm, cảnh báo học sinh bỏ học quá 3 ngày. Bấm vào tên học sinh để xem biểu đồ, ngày thi (đã tính lùi), task đã/chưa làm, dạng câu hay sai và tải báo cáo CSV (mở bằng Excel) gửi phụ huynh.
 

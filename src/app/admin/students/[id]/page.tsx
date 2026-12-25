@@ -37,7 +37,9 @@ export default async function StudentDetail({ params, searchParams }: { params: 
     prisma.testSet.findMany({ orderBy: { title: "asc" }, select: { id: true, title: true } }),
   ]);
   const own = tasks.filter((t) => t.studentId === id);
-  const mistakes = await prisma.mistake.count({ where: { userId: id, resolved: false } });
+  const mistakeList = await prisma.mistake.findMany({ where: { userId: id, resolved: false }, orderBy: { createdAt: "desc" }, take: 500 });
+  const mistakes = mistakeList.length;
+  const mistakeGroups = [...mistakeList.reduce((m, x) => m.set(x.source, [...(m.get(x.source) ?? []), x]), new Map<string, typeof mistakeList>()).entries()];
   const t0 = st.attempts[0]?.createdAt.getTime() ?? 0;
   const series = SKILLS.map((k) => ({ name: SKILL_LABEL[k], color: SKILL_COLOR[k], points: st.attempts.filter((a) => a.skill === k).map((a) => ({ x: (a.createdAt.getTime() - t0) / 86400000, y: a.band!, label: a.test?.title })) })).filter((x) => x.points.length);
 
@@ -107,10 +109,31 @@ export default async function StudentDetail({ params, searchParams }: { params: 
           )}
         </div>
       </div>
+      <div className="card">
+        <h2 className="h2 mb-1">Sổ lỗi sai của học sinh ({mistakes} lỗi chưa xử lý)</h2>
+        <p className="mb-3 text-xs text-denim">Gom theo từng bài: từ vựng, ngữ pháp, bài luyện. Bấm vào bài để xem câu sai và câu học sinh đã trả lời.</p>
+        {mistakeGroups.length === 0 ? <p className="muted">Không có lỗi sai nào.</p> : (
+          <div className="space-y-2">
+            {mistakeGroups.map(([src, ms]) => (
+              <details key={src} className="rounded-xl ring-1 ring-powder">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 p-3 text-sm"><span className="font-semibold">{src}</span><span className="badge bg-bad/15 text-bad">{ms.length} lỗi</span></summary>
+                <ul className="space-y-2 px-3 pb-3">
+                  {ms.map((m) => (
+                    <li key={m.id} className="rounded-lg bg-cloud p-2 text-sm">
+                      <p className="font-semibold">{m.question}</p>
+                      <p><span className="text-bad">Học sinh: {m.yourAnswer}</span> · <span className="text-ok">Đúng: {m.correctAnswer}</span> <span className="text-xs text-denim">· {m.createdAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</span></p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="card overflow-x-auto">
         <h2 className="h2 mb-3">Lịch sử bài làm</h2>
         <table className="table">
-          <thead><tr><th>Ngày</th><th>Bài</th><th>Kỹ năng</th><th>Điểm</th><th>Band</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Bài</th><th>Kỹ năng</th><th>Điểm</th><th>Câu sai</th><th>Band / điểm</th><th>Trạng thái</th></tr></thead>
           <tbody>
             {attempts.map((a) => (
               <tr key={a.id}>
@@ -118,7 +141,8 @@ export default async function StudentDetail({ params, searchParams }: { params: 
                 <td><Link className="link" href={a.status === "SUBMITTED" ? `/admin/grading/${a.id}` : `/results/${a.id}`}>{a.test?.title ?? a.grammarLesson?.title ?? "–"}</Link></td>
                 <td>{a.skill ? SKILL_LABEL[a.skill] : a.test ? "Bài tập" : "Ngữ pháp"}</td>
                 <td>{a.total ? `${a.score}/${a.total}` : "–"}</td>
-                <td className="font-semibold">{fmtBand(a.band)}</td>
+                <td>{a.total ? (a.total - (a.score ?? 0) > 0 ? <Link href={`/results/${a.id}?wrong=1`} className="font-semibold text-bad hover:underline">{a.total - (a.score ?? 0)} câu · xem</Link> : <span className="text-ok">0</span>) : "–"}</td>
+                <td className="font-semibold">{a.band != null ? fmtBand(a.band) : a.grade != null ? `${a.grade}/10` : "–"}</td>
                 <td>{a.status === "SUBMITTED" ? <Link href={`/admin/grading/${a.id}`} className="badge bg-warn/20">Chấm ngay</Link> : <span className="badge bg-ok/15 text-ok">Đã chấm</span>}</td>
               </tr>
             ))}

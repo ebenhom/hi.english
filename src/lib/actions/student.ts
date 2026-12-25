@@ -8,6 +8,7 @@ import { placementBand } from "@/lib/goals";
 import { gradeAnswers, answerLabel, Question } from "@/lib/questions";
 import { rawToBand } from "@/lib/band";
 import { usesBand, toGrade } from "@/lib/exams";
+import { PRACTICE_MODES, requiredModes, modesKey, type ModesDone } from "@/lib/vocab-modes";
 
 const INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
 
@@ -24,7 +25,6 @@ export async function reviewWord(wordId: string, correct: boolean, mistake?: { m
     create: { userId: u.id, wordId, box, dueAt, correct: correct ? 1 : 0, wrong: correct ? 0 : 1 },
   });
   await touchActivity(u.id);
-  await checkVocabAssignments(u.id, wordId);
   return { box };
 }
 
@@ -184,21 +184,33 @@ export async function submitTaskWork(assignmentId: string, input: { note: string
   return { ok: true };
 }
 
-/** Học xong bộ từ được giao (ôn đủ mọi từ sau ngày giao) thì task tự hoàn thành */
-async function checkVocabAssignments(userId: string, wordId: string) {
-  const w = await prisma.word.findUnique({ where: { id: wordId }, select: { setId: true } });
-  if (!w) return;
-  const tasks = await prisma.assignment.findMany({
-    where: { vocabSetId: w.setId, OR: [{ studentId: userId }, { studentId: null }], done: { none: { userId } } },
-    select: { id: true, createdAt: true },
-  });
-  if (!tasks.length) return;
-  const words = await prisma.word.findMany({ where: { setId: w.setId }, select: { id: true } });
-  const progress = await prisma.wordProgress.findMany({ where: { userId, wordId: { in: words.map((x) => x.id) } }, select: { updatedAt: true } });
-  for (const t of tasks) {
-    const reviewed = progress.filter((p) => p.updatedAt >= t.createdAt).length;
-    if (reviewed >= words.length) await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId: t.id, userId } }, update: {}, create: { assignmentId: t.id, userId } });
+/** Làm xong 1 dạng luyện/trò chơi của bộ từ. Làm hết mọi dạng thì bộ từ được tính hoàn thành (và task bộ từ tự xong). */
+export async function completeVocabMode(setId: string, mode: string) {
+  const u = await getSessionUser();
+  if (!u || !(mode in PRACTICE_MODES)) return { done: {} as ModesDone, complete: false };
+  const set = await prisma.vocabSet.findUnique({ where: { id: setId }, include: { words: { select: { word: true, example: true } } } });
+  if (!set) return { done: {} as ModesDone, complete: false };
+  const key = modesKey(setId);
+  const old = await prisma.progress.findUnique({ where: { userId_key: { userId: u.id, key } } });
+  const done: ModesDone = { ...((old?.data as ModesDone) ?? {}), [mode]: new Date().toISOString() };
+  await prisma.progress.upsert({ where: { userId_key: { userId: u.id, key } }, update: { data: done as any }, create: { userId: u.id, key, data: done as any } });
+  await touchActivity(u.id);
+  const need = requiredModes(set.words);
+  const complete = need.every((m) => done[m]);
+  if (complete) {
+    const tasks = await prisma.assignment.findMany({
+      where: { vocabSetId: setId, OR: [{ studentId: u.id }, { studentId: null }], done: { none: { userId: u.id } } },
+      select: { id: true, createdAt: true },
+    });
+    for (const t of tasks) {
+      // mọi dạng phải làm sau ngày giao task
+      if (need.every((m) => new Date(done[m]!) >= t.createdAt)) {
+        await prisma.assignmentDone.upsert({ where: { assignmentId_userId: { assignmentId: t.id, userId: u.id } }, update: {}, create: { assignmentId: t.id, userId: u.id } });
+      }
+    }
+    revalidatePath("/roadmap");
   }
+  return { done, complete };
 }
 
 /** Lưu mục tiêu: band hiện tại, band mục tiêu, ngày bắt đầu, ngày thi */

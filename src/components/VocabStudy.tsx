@@ -1,7 +1,9 @@
 "use client";
 import { List, Layers, CircleCheck, Puzzle, Headphones, PenLine, Mic, Volume2, Turtle, Timer, Repeat2, Shuffle, Zap, Brain, Delete } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { reviewWord } from "@/lib/actions/student";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { reviewWord, completeVocabMode } from "@/lib/actions/student";
+import { requiredModes, canFill, canScramble, PRACTICE_MODES, type PracticeMode, type ModesDone } from "@/lib/vocab-modes";
+import { CheckCircle2, Trophy } from "lucide-react";
 import SpeakButton, { speak } from "./SpeakButton";
 import ResumePrompt from "./ResumePrompt";
 import { useProgress, type Saved } from "./useProgress";
@@ -41,7 +43,26 @@ type Mark = (id: string, ok: boolean, d?: Detail) => Promise<void>;
 function shuffle<T>(a: T[]) { return [...a].sort(() => Math.random() - 0.5); }
 const BOX_LABEL = ["Mới", "Đang học", "Đang học", "Đã thuộc", "Đã thuộc", "Thành thạo"];
 
-export default function VocabStudy({ words, boxes, setId, loggedIn = false, saved = null }: { words: W[]; boxes: Record<string, number>; setId?: string; loggedIn?: boolean; saved?: Saved<VProg> }) {
+/** Báo "đã làm xong 1 lượt" của 1 dạng luyện/trò chơi */
+const DoneCtx = createContext<(m: PracticeMode) => void>(() => {});
+
+export default function VocabStudy({ words, boxes, setId, loggedIn = false, saved = null, modesDone = {} }: { words: W[]; boxes: Record<string, number>; setId?: string; loggedIn?: boolean; saved?: Saved<VProg>; modesDone?: ModesDone }) {
+  const need = useMemo(() => requiredModes(words), [words]);
+  const [doneModes, setDoneModes] = useState<ModesDone>(modesDone);
+  const [celebrate, setCelebrate] = useState(0);
+  useEffect(() => { // khách: lưu trên trình duyệt
+    if (!loggedIn && setId) try { setDoneModes(JSON.parse(localStorage.getItem(`hi-vmodes:${setId}`) || "{}")); } catch {}
+  }, [loggedIn, setId]);
+  async function finishMode(m: PracticeMode) {
+    if (!setId || !need.includes(m)) return;
+    const wasComplete = need.every((x) => doneModes[x]);
+    let next: ModesDone = { ...doneModes, [m]: new Date().toISOString() };
+    if (loggedIn) next = (await completeVocabMode(setId, m)).done;
+    else localStorage.setItem(`hi-vmodes:${setId}`, JSON.stringify(next));
+    setDoneModes(next);
+    if (!wasComplete && need.every((x) => next[x])) { setCelebrate((c) => c + 1); popText("Hoàn thành bộ từ! 🏆"); setTimeout(() => sfx("finish"), 400); }
+  }
+  const nDone = need.filter((m) => doneModes[m]).length;
   const prog = useProgress<VProg>(`vocab:${setId ?? "x"}`, loggedIn, saved);
   const [mode, setModeRaw] = useState<Mode>((saved?.data?.mode as Mode) ?? "flash");
   const [flashInit, setFlashInit] = useState<FlashState | null | undefined>(undefined); // undefined = chưa hỏi
@@ -68,19 +89,30 @@ export default function VocabStudy({ words, boxes, setId, loggedIn = false, save
   if (!mounted || !prog.ready) return <div className="card muted">Đang tải...</div>;
   return (
     <div className="space-y-4">
+      {setId && (
+        <div className={`rounded-xl p-3 text-sm ring-1 ${nDone === need.length ? "bg-ok/10 ring-ok/40" : "bg-white ring-powder"}`}>
+          <Confetti fire={celebrate || false} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-semibold">{nDone === need.length ? <><Trophy size={16} className="text-warn" />Đã hoàn thành bộ từ này!</> : <>Hoàn thành bộ từ: {nDone}/{need.length} dạng Luyện và Trò chơi</>}</span>
+            {nDone < need.length && <span className="text-xs text-denim">Còn: {need.filter((m) => !doneModes[m]).map((m) => PRACTICE_MODES[m]).join(", ")}</span>}
+          </div>
+          <div className="mt-2 h-2 rounded-full bg-cloud"><div className="h-2 rounded-full bg-ok transition-all duration-500" style={{ width: `${need.length ? (nDone / need.length) * 100 : 0}%` }} /></div>
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           {GROUPS.map((g) => (
             <div key={g} className="flex flex-wrap items-center gap-2">
               <span className="w-16 text-xs font-semibold uppercase tracking-wide text-denim">{g}</span>
               {MODES.filter((m) => m[3] === g).map(([k, label, Icon]) => (
-                <button key={k} onClick={() => { sfx("click"); setMode(k); }} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${mode === k ? "bg-midnight text-white" : "bg-white text-denim ring-1 ring-powder hover:-translate-y-px hover:bg-powder"}`}><Icon size={15} />{label}</button>
+                <button key={k} onClick={() => { sfx("click"); setMode(k); }} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${mode === k ? "bg-midnight text-white" : "bg-white text-denim ring-1 ring-powder hover:-translate-y-px hover:bg-powder"}`}><Icon size={15} />{label}{setId && doneModes[k as PracticeMode] && need.includes(k as PracticeMode) && <CheckCircle2 size={14} className={mode === k ? "text-ocean" : "text-ok"} />}</button>
               ))}
             </div>
           ))}
         </div>
         <SoundToggle />
       </div>
+      <DoneCtx.Provider value={finishMode}>
       {mode === "list" && <ListMode words={words} box={box} />}
       {mode === "flash" && (
         savedFlash && savedFlash.i > 0 && savedFlash.i < savedFlash.order.length && flashInit === undefined && prog.saved
@@ -91,12 +123,13 @@ export default function VocabStudy({ words, boxes, setId, loggedIn = false, save
       {mode === "quiz" && <Quiz words={words} mark={mark} />}
       {mode === "match" && <Match words={words} />}
       {mode === "listen" && <Typing words={words} mark={mark} kind="listen" />}
-      {mode === "fill" && <Typing words={words.filter((w) => w.example && w.example.toLowerCase().includes(w.word.toLowerCase()))} mark={mark} kind="fill" />}
+      {mode === "fill" && <Typing words={words.filter(canFill)} mark={mark} kind="fill" />}
       {mode === "speak" && <Pronounce words={words} mark={mark} />}
       {mode === "reverse" && <Reverse words={words} mark={mark} />}
-      {mode === "scramble" && <Scramble words={words.filter((w) => /^[a-zA-Z' -]{2,24}$/.test(w.word))} mark={mark} />}
+      {mode === "scramble" && <Scramble words={words.filter(canScramble)} mark={mark} />}
       {mode === "speed" && <Speed words={words} mark={mark} />}
       {mode === "memory" && <Memory words={words} />}
+      </DoneCtx.Provider>
     </div>
   );
 }
@@ -193,7 +226,7 @@ function Quiz({ words, mark }: { words: W[]; mark: Mark }) {
   const [score, setScore] = useState(0);
   const w = deck[i];
   const options = useMemo(() => w ? shuffle([w, ...shuffle(words.filter((x) => x.id !== w.id)).slice(0, 3)]) : [], [w, words]);
-  if (!w) return <Finish score={score} total={deck.length} />;
+  if (!w) return <Finish score={score} total={deck.length} mode="quiz" />;
   async function pick(o: W) {
     if (picked) return;
     setPicked(o.id);
@@ -229,6 +262,8 @@ function Match({ words }: { words: W[] }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
   const finished = done.length === pairs.length;
+  const report = useContext(DoneCtx);
+  useEffect(() => { if (finished) report("match"); }, [finished]); // eslint-disable-line
   const [finalTime, setFinalTime] = useState(0);
   useEffect(() => { if (finished) setFinalTime((Date.now() - start) / 1000); }, [finished]); // eslint-disable-line
   function pickRight(id: string) {
@@ -265,7 +300,7 @@ function Typing({ words, mark, kind }: { words: W[]; mark: Mark; kind: "listen" 
   const w = deck[i];
   useEffect(() => { if (w && kind === "listen") setTimeout(() => speak(w.word), 300); ref.current?.focus(); }, [i]); // eslint-disable-line
   if (!deck.length) return <p className="muted">Bộ từ chưa có câu ví dụ chứa từ để luyện điền.</p>;
-  if (!w) return <Finish score={score} total={deck.length} />;
+  if (!w) return <Finish score={score} total={deck.length} mode={kind} />;
   async function check(e: React.FormEvent) {
     e.preventDefault();
     if (result !== null) { setI(i + 1); setVal(""); setResult(null); return; }
@@ -298,6 +333,7 @@ function Typing({ words, mark, kind }: { words: W[]; mark: Mark; kind: "listen" 
 }
 
 function Pronounce({ words, mark }: { words: W[]; mark: Mark }) {
+  const report = useContext(DoneCtx);
   const [i, setI] = useState(0);
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
@@ -330,14 +366,16 @@ function Pronounce({ words, mark }: { words: W[]; mark: Mark }) {
       <button onClick={start} disabled={!SR || listening} className="btn mt-5"><Mic size={16} />{listening ? "Đang nghe..." : "Bấm và đọc to"}</button>
       {heard && <p className="mt-4">Máy nghe được: <b>{heard}</b></p>}
       {ok !== null && <p className={`mt-1 font-semibold ${ok ? "text-ok" : "text-bad"}`}>{ok ? "Phát âm tốt! ✓" : "Chưa khớp, nghe mẫu và thử lại nhé."}</p>}
-      <button onClick={() => { setI(i + 1); setHeard(""); setOk(null); }} className="btn-secondary mt-4">Từ tiếp theo →</button>
+      <p className="mt-3 text-xs text-denim">Từ {(i % words.length) + 1}/{words.length}</p>
+      <button onClick={() => { if (i + 1 >= words.length) report("speak"); setI(i + 1); setHeard(""); setOk(null); }} className="btn-secondary mt-2">Từ tiếp theo →</button>
     </div>
   );
 }
 
-function Finish({ score, total }: { score: number; total: number }) {
+function Finish({ score, total, mode }: { score: number; total: number; mode: PracticeMode }) {
   const good = total > 0 && score / total >= 0.7;
-  useEffect(() => { sfx(good ? "finish" : "click"); }, []); // eslint-disable-line
+  const done = useContext(DoneCtx);
+  useEffect(() => { sfx(good ? "finish" : "click"); done(mode); }, []); // eslint-disable-line
   return (
     <div className="card fx-pop text-center">
       <Confetti fire={good ? 1 : false} />
@@ -355,7 +393,7 @@ function Reverse({ words, mark }: { words: W[]; mark: Mark }) {
   const [score, setScore] = useState(0);
   const w = deck[i];
   const options = useMemo(() => w ? shuffle([w, ...shuffle(words.filter((x) => x.id !== w.id)).slice(0, 3)]) : [], [w, words]);
-  if (!w) return <Finish score={score} total={deck.length} />;
+  if (!w) return <Finish score={score} total={deck.length} mode="reverse" />;
   async function pick(o: W) {
     if (picked) return;
     setPicked(o.id);
@@ -396,7 +434,7 @@ function Scramble({ words, mark }: { words: W[]; mark: Mark }) {
     return sh;
   }, [w]);
   if (!deck.length) return <p className="muted">Bộ từ chưa có từ phù hợp để xếp chữ.</p>;
-  if (!w) return <Finish score={score} total={deck.length} />;
+  if (!w) return <Finish score={score} total={deck.length} mode="scramble" />;
   const target = w.word.replace(/ /g, "");
   const built = picked.map((k) => letters[k]).join("");
   async function check(answer: string) {
@@ -446,6 +484,8 @@ function Speed({ words, mark }: { words: W[]; mark: Mark }) {
   const [best, setBest] = useState(0);
   const [flash, setFlash] = useState<"" | "ok" | "no">("");
   const [card, setCard] = useState<{ w: W; meaning: string; truth: boolean } | null>(null);
+  const report = useContext(DoneCtx);
+  useEffect(() => { if (state === "end") report("speed"); }, [state]); // eslint-disable-line
   const next = () => {
     const w = words[Math.floor(Math.random() * words.length)];
     const truth = words.length < 2 || Math.random() < 0.5;
@@ -515,6 +555,8 @@ function Memory({ words }: { words: W[] }) {
   const [moves, setMoves] = useState(0);
   const [lock, setLock] = useState(false);
   const finished = cards.length > 0 && done.length * 2 === cards.length;
+  const report = useContext(DoneCtx);
+  useEffect(() => { if (finished) report("memory"); }, [finished]); // eslint-disable-line
   function flip(c: (typeof cards)[number]) {
     if (lock || open.includes(c.key) || done.includes(c.id)) return;
     sfx("flip");

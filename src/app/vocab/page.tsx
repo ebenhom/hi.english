@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requiredModes, type ModesDone } from "@/lib/vocab-modes";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { visibleWhere, canSee, VISIBILITY_SHORT } from "@/lib/access";
@@ -20,7 +21,10 @@ export default async function VocabPage({ searchParams }: { searchParams: Promis
   const levels = [...new Set(all.map((s) => s.level))].sort();
   const progress = await prisma.wordProgress.groupBy({ by: ["wordId"], where: { userId: uid, box: { gte: 3 } } });
   const learnedIds = new Set(progress.map((p) => p.wordId));
-  const words = await prisma.word.findMany({ where: { setId: { in: sets.map((s) => s.id) } }, select: { id: true, setId: true } });
+  const words = await prisma.word.findMany({ where: { setId: { in: sets.map((s) => s.id) } }, select: { id: true, setId: true, word: true, example: true } });
+  const modeRows = await prisma.progress.findMany({ where: { userId: uid, key: { startsWith: "vmodes:" } }, select: { key: true, data: true } });
+  const doneBySet = Object.fromEntries(modeRows.map((r) => [r.key.slice(7), r.data as ModesDone]));
+  const completed = (setId: string) => { const need = requiredModes(words.filter((w) => w.setId === setId)); const d = doneBySet[setId] ?? {}; return need.length > 0 && need.every((m) => d[m]); };
   const learnedBySet: Record<string, number> = {};
   for (const w of words) if (learnedIds.has(w.id)) learnedBySet[w.setId] = (learnedBySet[w.setId] ?? 0) + 1;
   const due = await prisma.wordProgress.count({ where: { userId: uid, dueAt: { lte: new Date() } } });
@@ -51,7 +55,7 @@ export default async function VocabPage({ searchParams }: { searchParams: Promis
           const pct = s._count.words ? Math.round((learned / s._count.words) * 100) : 0;
           return (
             <Link key={s.id} href={`/vocab/${s.id}`} className="card card-hover">
-              <div className="flex flex-wrap gap-2"><span className="badge">{s.topic}</span><span className="badge bg-ocean/40">{s.level}</span>{s.exam !== "GENERAL" && <span className="badge bg-midnight text-white">{s.exam}</span>}{s.visibility !== "PUBLIC" && <span className="badge bg-warn/20">{VISIBILITY_SHORT[s.visibility]}</span>}</div>
+              <div className="flex flex-wrap gap-2"><span className="badge">{s.topic}</span><span className="badge bg-ocean/40">{s.level}</span>{completed(s.id) && <span className="badge bg-ok/15 text-ok">🏆 Hoàn thành</span>}{s.exam !== "GENERAL" && <span className="badge bg-midnight text-white">{s.exam}</span>}{s.visibility !== "PUBLIC" && <span className="badge bg-warn/20">{VISIBILITY_SHORT[s.visibility]}</span>}</div>
               <h3 className="h2 mt-2">{s.title}</h3>
               {s.description && <p className="mt-1 line-clamp-2 text-sm text-denim">{s.description}</p>}
               <div className="mt-3 flex justify-between text-xs text-denim"><span>{s._count.words} từ</span><span>Đã thuộc {learned} ({pct}%)</span></div>
