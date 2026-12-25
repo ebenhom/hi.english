@@ -4,7 +4,8 @@ import { Play, Pause, SkipBack, SkipForward, Square } from "lucide-react";
 import { splitTranscript, assignVoices, prosody, type Accent } from "@/lib/tts";
 
 /** Máy đọc transcript: nhiều giọng (nam/nữ) cho hội thoại, có thanh tua theo từng câu, đổi tốc độ */
-export default function TtsPlayer({ text, defaultAccent = "en-GB" }: { text: string; defaultAccent?: Accent }) {
+/** exam: chế độ thi, chỉ nghe 1 lần từ đầu đến cuối, không tạm dừng/tua (ghi nhớ theo playedKey) */
+export default function TtsPlayer({ text, defaultAccent = "en-GB", exam = false, playedKey }: { text: string; defaultAccent?: Accent; exam?: boolean; playedKey?: string }) {
   const segs = useMemo(() => splitTranscript(text), [text]);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [idx, setIdx] = useState(0);
@@ -14,6 +15,8 @@ export default function TtsPlayer({ text, defaultAccent = "en-GB" }: { text: str
   useEffect(() => setAccentRaw(defaultAccent), [defaultAccent]);
   const setAccent = (a: Accent) => { setAccentRaw(a); stop(); };
   const run = useRef(0); // đổi số này để huỷ chuỗi đang đọc
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (exam && playedKey && sessionStorage.getItem(playedKey)) setDone(true); }, [exam, playedKey]);
   const supported = typeof window !== "undefined" && "speechSynthesis" in window;
 
   useEffect(() => {
@@ -36,7 +39,7 @@ export default function TtsPlayer({ text, defaultAccent = "en-GB" }: { text: str
     setPlaying(true);
     const next = (k: number) => {
       if (my !== run.current) return;
-      if (k >= segs.length) { setPlaying(false); setIdx(0); return; }
+      if (k >= segs.length) { setPlaying(false); setIdx(0); if (exam) setDone(true); return; }
       setIdx(k);
       const s = segs[k];
       const u = new SpeechSynthesisUtterance(s.text);
@@ -54,6 +57,22 @@ export default function TtsPlayer({ text, defaultAccent = "en-GB" }: { text: str
   function seek(i: number) { const k = Math.max(0, Math.min(segs.length - 1, i)); setIdx(k); if (playing) speakFrom(k); }
 
   if (!supported) return <p className="text-sm text-bad">Trình duyệt này không hỗ trợ máy đọc. Hãy dùng Chrome hoặc Edge.</p>;
+  if (exam) return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {done ? <span className="font-semibold text-ok">✓ Đã nghe xong</span>
+          : playing ? <span className="font-semibold text-denim">Đang đọc... câu {idx + 1}/{segs.length}</span>
+          : <button type="button" onClick={() => { if (playedKey) sessionStorage.setItem(playedKey, "1"); speakFrom(0); }} className="btn btn-sm"><Play size={14} />Bắt đầu nghe</button>}
+        {!playing && !done && (
+          <div className="inline-flex overflow-hidden rounded-lg text-xs ring-1 ring-powder">
+            {(["en-GB", "en-US"] as const).map((a) => <button key={a} type="button" onClick={() => setAccent(a)} className={`px-2 py-1 ${accent === a ? "bg-midnight text-white" : "bg-white text-denim hover:bg-powder"}`}>{a === "en-GB" ? "UK" : "US"}</button>)}
+          </div>
+        )}
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-cloud"><div className="h-2 rounded-full bg-ocean transition-[width] duration-500" style={{ width: `${done ? 100 : segs.length ? (idx / segs.length) * 100 : 0}%` }} /></div>
+      <p className="text-xs text-denim">Chế độ thi: chỉ nghe 1 lần, không tạm dừng hay tua được. Muốn tua, hãy làm ở chế độ Practice.</p>
+    </div>
+  );
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">

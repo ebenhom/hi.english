@@ -55,11 +55,11 @@ export default function TestEditor({ initial, students, setTitle, grammarLessons
         </div>
         <div><label className="label">Kỹ năng</label>
           <select value={t.skill} onChange={(e) => set({ skill: e.target.value })} className="input">
-            <option value="READING">Reading</option><option value="LISTENING">Listening</option><option value="WRITING">Writing</option><option value="SPEAKING">Speaking</option><option value="GENERAL">Tự do (từ vựng, ngữ pháp, đề tổng hợp...)</option>
+            <option value="READING">Reading</option><option value="LISTENING">Listening</option><option value="WRITING">Writing</option><option value="SPEAKING">Speaking</option><option value="GENERAL">Bài tập (từ vựng, ngữ pháp, đề tổng hợp...)</option>
           </select>
         </div>
         <div><label className="label">Dạng</label>
-          <select value={t.kind} onChange={(e) => set({ kind: e.target.value })} className="input"><option value="PRACTICE">Bài tập / luyện nhỏ</option><option value="MOCK">Đề thi thử (đầy đủ)</option></select>
+          <select value={t.kind} onChange={(e) => set({ kind: e.target.value })} className="input"><option value="PRACTICE">Bài luyện ngắn</option><option value="MOCK">Đề thi thử (đầy đủ)</option></select>
         </div>
         <div><label className="label">Dạng câu hỏi (ghi chú)</label><input value={t.questionType ?? ""} onChange={(e) => set({ questionType: e.target.value })} className="input" placeholder="TFNG, Matching headings..." /></div>
         <div><label className="label">Thời gian (phút)</label><input type="number" value={t.timeLimit ?? ""} onChange={(e) => set({ timeLimit: parseInt(e.target.value) || null })} className="input" /></div>

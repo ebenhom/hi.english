@@ -38,12 +38,12 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Luyện tập</h1><p className="muted">Bài luyện 4 kỹ năng, đề tự do (từ vựng, ngữ pháp, đề tổng hợp) và đề luyện thi chứng chỉ (IELTS...).</p></div>
+      <div><h1 className="h1">Luyện tập</h1><p className="muted">Bài luyện 4 kỹ năng, bài tập (từ vựng, ngữ pháp, đề tổng hợp) và đề luyện thi chứng chỉ (IELTS...).</p></div>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-sm font-semibold">Loại đề</span>{link("exam", undefined, "Tất cả")}{exams.map((e) => link("exam", e.key, e.label))}</div>
         <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-sm font-semibold">Kỹ năng</span>{link("skill", undefined, "Tất cả")}{["READING", "LISTENING", "WRITING", "SPEAKING", "GENERAL"].map((s) => link("skill", s, SKILL_LABEL[s]))}</div>
         {tags.length > 0 && <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-sm font-semibold">Nhãn</span>{link("tag", undefined, "Tất cả")}{tags.map((t) => link("tag", t, t))}</div>}
-        <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-sm font-semibold">Dạng</span>{link("kind", undefined, "Tất cả")}{link("kind", "PRACTICE", "Bài tập")}{link("kind", "MOCK", "Đề thi thử")}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-sm font-semibold">Dạng</span>{link("kind", undefined, "Tất cả")}{link("kind", "PRACTICE", "Bài luyện")}{link("kind", "MOCK", "Đề thi thử")}</div>
       </div>
       {sets.length > 0 && !sp.skill && !sp.tag && (
         <section>

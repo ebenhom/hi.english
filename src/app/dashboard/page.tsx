@@ -10,6 +10,9 @@ import ExamBanner from "@/components/ExamBanner";
 import TaskList from "@/components/TaskList";
 import LineChart from "@/components/LineChart";
 import StatCard from "@/components/StatCard";
+import HiBuddy from "@/components/HiBuddy";
+import { visibleWhere } from "@/lib/access";
+import { vnDay } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +26,11 @@ export default async function Dashboard() {
     prisma.attempt.findMany({ where: { userId: u.id, status: "GRADED", feedback: { not: null } }, orderBy: { gradedAt: "desc" }, take: 3, include: { test: true } }),
   ]);
   const info = me ? await getExamInfo(me) : null;
+  // "Từ của ngày": chọn theo ngày, giống nhau với mọi người trong cùng 1 ngày
+  const wordWhere = { set: { published: true, ...visibleWhere(u) } };
+  const wordCount = await prisma.word.count({ where: wordWhere });
+  const dayNo = Math.floor(new Date(vnDay()).getTime() / 86400000);
+  const wotd = wordCount ? await prisma.word.findFirst({ where: wordWhere, orderBy: { id: "asc" }, skip: (dayNo * 7) % wordCount, select: { word: true, ipa: true, meaningVi: true, example: true } }) : null;
   // task hôm nay: chưa xong, đã đến ngày bắt đầu, và hạn trong 2 ngày tới hoặc đã quá hạn
   const now = Date.now();
   const todayTasks = assignments.filter((a) => !a.done && (!a.startAt || a.startAt.getTime() <= now + 86400000) && (!a.dueAt || a.dueAt.getTime() <= now + 2 * 86400000));
@@ -45,6 +53,8 @@ export default async function Dashboard() {
         {u.role === "ADMIN" && <Link href="/admin" className="btn">Vào trang quản trị</Link>}
       </div>
 
+      <HiBuddy name={me?.name || "bạn"} streak={stats.streak} word={wotd} />
+
       {info ? <ExamBanner info={info} /> : (
         <div className="card flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">Bạn chưa đặt mục tiêu. Chọn band hiện tại (chưa biết thì làm bài kiểm tra đầu vào), band mục tiêu, ngày bắt đầu và ngày thi.</p>
@@ -58,7 +68,7 @@ export default async function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard dark label="IELTS overall trung bình" value={fmtBand(stats.overall)} sub={<>3 lần gần nhất: {fmtBand(stats.overallLast3)}{!stats.complete && stats.overall != null ? " · chưa đủ 4 kỹ năng" : ""}</>} />
         <StatCard label="Bài luyện chung" value={stats.generalAvg == null ? "–" : `${stats.generalAvg.toFixed(1)}/10`} sub={`${stats.generalCount} bài · Mục tiêu IELTS: ${me?.targetBand ? me.targetBand.toFixed(1) : "–"}`} />
-        <StatCard label="Chuỗi ngày học" value={<span className="flex items-center gap-2"><Flame className="text-denim" size={28} />{stats.streak}</span>} sub={`Tổng ${stats.totalDays} ngày đã học`} />
+        <StatCard label="Chuỗi ngày học" value={<span className="flex items-center gap-2"><Flame className={stats.streak > 0 ? "fx-flicker text-warn" : "text-denim"} size={28} />{stats.streak}</span>} sub={`Tổng ${stats.totalDays} ngày đã học`} />
         <StatCard label="Từ đã thuộc" value={stats.learned} sub={<Link className="link" href="/vocab/review">{stats.due} từ cần ôn hôm nay →</Link>} />
       </div>
 

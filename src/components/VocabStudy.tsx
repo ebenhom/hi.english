@@ -8,6 +8,9 @@ import { useProgress, type Saved } from "./useProgress";
 import SoundToggle from "./SoundToggle";
 import Confetti from "./Confetti";
 import { sfx } from "@/lib/sfx";
+import { popText } from "./PopLayer";
+
+const CHEERS = ["+1 ⭐", "Đúng rồi! 🎉", "Giỏi quá ✨", "Yay! 💙", "Chuẩn luôn 👍"];
 
 type FlashState = { order: string[]; i: number; ok: number; no: number };
 type VProg = { mode: string; flash?: FlashState };
@@ -48,7 +51,16 @@ export default function VocabStudy({ words, boxes, setId, loggedIn = false, save
   // các bài tập xáo trộn ngẫu nhiên → chỉ hiển thị sau khi tải xong trên trình duyệt
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const streak = useRef(0);
   async function mark(id: string, ok: boolean, d?: Detail) {
+    if (ok) {
+      const n = ++streak.current;
+      if (n >= 3) { popText(n % 5 === 0 ? `Siêu đỉnh! x${n} 🌟` : `Combo x${n} 🔥`); setTimeout(() => sfx("combo", n), 260); }
+      else popText(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    } else {
+      if (streak.current >= 3) popText("Mất combo rồi 🥺");
+      streak.current = 0;
+    }
     const r = await reviewWord(id, ok, d);
     setBox((b) => ({ ...b, [id]: r.box }));
   }

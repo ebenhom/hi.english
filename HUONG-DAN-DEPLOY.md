@@ -218,9 +218,9 @@ Lịch nhắc tự động nằm trong file `vercel.json` (`0 12 * * *` là 12h 
 - **Bộ từ vựng**: tạo bộ theo chủ đề + level, rồi thêm từng từ hoặc copy cả bảng từ Excel/Google Sheets dán vào ô "Nhập hàng loạt". Thứ tự cột: từ, IPA, từ loại, nghĩa Việt, định nghĩa Anh, ví dụ, collocation, đồng/trái nghĩa, word family, link ảnh.
 - **Ngữ pháp**: viết lý thuyết bằng Markdown (`## Tiêu đề`, `**đậm**`, bảng), thêm link YouTube, bài tập theo mẫu câu hỏi bên dưới. Học sinh lọc bài theo **Chủ điểm** và **Level** (lấy từ 2 ô cùng tên khi tạo bài).
   - **Thêm bài tập vào bài có sẵn** (Quản trị → Ngữ pháp, khung bên trái): chọn bài, dán câu hỏi → câu mới nối vào cuối phần bài tập, không phải nhập lại lý thuyết.
-  - **Bài tập tổng hợp nhiều bài** (khung bên phải): đặt tên, tích các bài ngữ pháp muốn trộn, chọn chép câu có sẵn (có thể lấy ngẫu nhiên N câu mỗi bài) và/hoặc gõ thêm câu trộn nhiều chủ điểm → web tạo 1 đề **Tự do** có nhãn "Ngữ pháp", hiện ở mục **Bài tập thêm** cuối các bài đã chọn, ở trang Ngữ pháp và trang Luyện tập.
+  - **Bài tập tổng hợp nhiều bài** (khung bên phải): đặt tên, tích các bài ngữ pháp muốn trộn, chọn chép câu có sẵn (có thể lấy ngẫu nhiên N câu mỗi bài) và/hoặc gõ thêm câu trộn nhiều chủ điểm → web tạo 1 đề loại **Bài tập** có nhãn "Ngữ pháp", hiện ở mục **Bài tập thêm** cuối các bài đã chọn, ở trang Ngữ pháp và trang Luyện tập.
 - **Đề & bài luyện** (**Quản trị → Đề & bài luyện → + Reading/Listening/Writing/Speaking**):
-  - **Kỹ năng Tự do** (nút **+ Tự do**): đề không thuộc 4 kỹ năng, ví dụ đề từ vựng, đề ngữ pháp, đề thi tổng hợp. Dùng mọi dạng câu chấm tự động, nhiều phần, có thể kèm đoạn văn/ảnh/audio. Điểm thang 10, không tính vào band 4 kỹ năng. Ô **Gắn vào bài ngữ pháp** để đề hiện ở cuối bài ngữ pháp đó.
+  - **Loại Bài tập** (nút **+ Bài tập**): đề không thuộc 4 kỹ năng, ví dụ đề từ vựng, đề ngữ pháp, đề thi tổng hợp. Dùng mọi dạng câu chấm tự động, nhiều phần, có thể kèm đoạn văn/ảnh/audio. Điểm thang 10, không tính vào band 4 kỹ năng. Ô **Gắn vào bài ngữ pháp** để đề hiện ở cuối bài ngữ pháp đó.
   - **Nhãn**: gõ nhãn rồi Enter (hoặc bấm nhãn gợi ý: Từ vựng, Ngữ pháp, Đề thi...). Trang Luyện tập có hàng lọc **Nhãn**. Câu sai ở đề có nhãn "Từ vựng"/"Ngữ pháp" vào đúng mục đó trong Sổ lỗi sai.
   - **Loại đề**: *Luyện chung* (chấm thang 10), *IELTS* (quy đổi band 0–9, chấm Writing/Speaking theo 4 tiêu chí), hoặc *TOEIC, VSTEP, Cambridge* (thang 10).
   - **Nhiều part trong 1 đề**: bấm **Thêm passage/part/task**. Ví dụ đề Listening full 4 part, Reading 3 passage, Writing Task 1 + Task 2. Mỗi part có: tên, hướng dẫn, bài đọc/transcript/đề, **audio** và **ảnh** (dán link hoặc bấm Tải lên), **file/link đính kèm thêm** (PDF, Drive, Docs…), câu hỏi riêng. Có nút lên/xuống để sắp xếp.
@@ -263,9 +263,13 @@ MULTI | Which TWO activities does the speaker recommend? | swimming; running; da
 
 **Từ vựng cho học sinh**: nhóm *Học* (Danh sách, Flashcard), *Luyện* (Từ → Nghĩa, Nghĩa → Từ, Nghe & gõ không gợi ý, Điền vào câu, Phát âm), *Trò chơi* (Ghép từ, Xếp chữ, Đúng hay sai 60 giây, Lật thẻ trí nhớ). Có âm thanh hiệu ứng (nút **Âm thanh: bật/tắt**). Câu sai ở các phần Luyện và Trò chơi được lưu vào Sổ lỗi sai (khi đã đăng nhập).
 
+**Chế độ Practice và Exam (Listening)**: Practice tua audio, nghe lại thoải mái. Exam giống thi thật: chỉ có nút **Bắt đầu nghe**, audio (hoặc máy đọc) phát 1 lần, không tạm dừng, không tua, tải lại trang cũng không nghe lại được. Nộp bài xong thì được tua để xem lại.
+
+**Cho vui**: âm thanh hiệu ứng ở phần từ vựng (đúng liên tiếp từ 3 câu hiện "Combo x3 🔥" và nhạc lên cao dần), bạn đồng hành ở trang Tổng quan (lời chào theo giờ, chuỗi ngày học, mẹo học, **Từ của ngày**; bấm vào linh vật để đổi mẹo), tuyết rơi dịp Giáng sinh – đầu năm và hoa mai dịp Tết (tắt bằng nút ở chân trang), trang 404 dễ thương. Máy bật "giảm chuyển động" thì hiệu ứng tự tắt.
+
 **Sổ lỗi sai**: chia theo mục Từ vựng / Ngữ pháp / Luyện tập, mỗi bài đã luyện là 1 thẻ (số lỗi chưa xử lý, ngày gần nhất). Bấm vào thẻ để xem chi tiết, **Làm lại bài** hoặc **Đã hiểu tất cả**.
 
-**Không cần đăng nhập**: nội dung để *Công khai* thì khách vào học và làm bài ngay (từ vựng, ngữ pháp, luyện tập, đề tự do), được chấm điểm; đăng nhập thì mới lưu tiến độ, sổ lỗi sai và kết quả.
+**Không cần đăng nhập**: nội dung để *Công khai* thì khách vào học và làm bài ngay (từ vựng, ngữ pháp, luyện tập, bài tập), được chấm điểm; đăng nhập thì mới lưu tiến độ, sổ lỗi sai và kết quả.
 
 **Theo dõi**: **Dashboard lớp** hiện band trung bình từng kỹ năng, overall, % bài giao đã làm, cảnh báo học sinh bỏ học quá 3 ngày. Bấm vào tên học sinh để xem biểu đồ, ngày thi (đã tính lùi), task đã/chưa làm, dạng câu hay sai và tải báo cáo CSV (mở bằng Excel) gửi phụ huynh.
 

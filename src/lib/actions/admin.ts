@@ -453,7 +453,7 @@ export async function appendGrammarExercises(_: SaveState, fd: FormData): Promis
   return { ok: `Đã thêm ${add.questions.filter(isScored).length} câu vào "${g.title}" (bài này giờ có ${questions.filter(isScored).length} câu)` };
 }
 
-/** Tạo bài tập tổng hợp trộn câu hỏi của nhiều bài ngữ pháp (thành đề "Tự do" ở trang Luyện tập) */
+/** Tạo bài tập tổng hợp trộn câu hỏi của nhiều bài ngữ pháp (thành loại "Bài tập" ở trang Luyện tập) */
 export async function createGrammarMix(_: SaveState, fd: FormData): Promise<SaveState> {
   await requireAdmin();
   const ids = fd.getAll("lessonIds").map(String).filter(Boolean);

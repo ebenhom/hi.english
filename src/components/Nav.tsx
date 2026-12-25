@@ -27,8 +27,8 @@ export default async function Nav() {
   return (
     <header className="sticky top-0 z-30 bg-midnight text-white shadow">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2 text-lg font-bold">
-          <Image src="/logo.png" alt="" width={36} height={36} className="rounded-lg" />
+        <Link href={user ? "/dashboard" : "/"} className="fx-wiggle-hover-parent group flex items-center gap-2 text-lg font-bold">
+          <Image src="/logo.png" alt="" width={36} height={36} className="rounded-lg transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" />
           hi english!
         </Link>
         <nav className="hidden items-center gap-1 lg:flex">

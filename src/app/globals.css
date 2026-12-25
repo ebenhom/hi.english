@@ -64,3 +64,19 @@ body { @apply bg-cloud text-midnight antialiased; }
   .page-enter, .fx-pop, .fx-shake, .fx-float, .fx-rise > *, .confetti-piece { animation: none !important; }
   .confetti-piece { display: none; }
 }
+
+/* ---------- Hiệu ứng cute (vòng 7) ---------- */
+@keyframes pop-text { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -70px) scale(1); } }
+.fx-pop-text { animation: pop-text 1.2s ease-out forwards; white-space: nowrap; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+.fx-wiggle-hover:hover { animation: wiggle .45s ease-in-out; }
+@keyframes flicker { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+.fx-flicker { display: inline-block; animation: flicker 1.2s ease-in-out infinite; transform-origin: bottom center; }
+@keyframes bounce-soft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.fx-bounce { animation: bounce-soft 2.4s ease-in-out infinite; }
+@keyframes snow { 0% { transform: translate3d(0, -5vh, 0); } 100% { transform: translate3d(var(--sx), 105vh, 0); } }
+.snowflake { position: fixed; top: 0; color: #fff; text-shadow: 0 0 4px #8FB6D8; pointer-events: none; z-index: 40; animation: snow var(--d) linear infinite; animation-delay: var(--delay); opacity: .8; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-pop-text, .fx-wiggle-hover:hover, .fx-flicker, .fx-bounce { animation: none !important; }
+  .snowflake { display: none; }
+}

@@ -24,7 +24,7 @@ export default async function EditTest({ params, searchParams }: { params: Promi
         sections: getSections(t).map((s) => ({ ...s, questionsText: s.questionsText ?? questionsToText((s.questions ?? []).map((q) => ({ ...q }))), questions: undefined, files: s.files ?? [], links: s.links ?? [] })),
       }
     : {
-        title: tset ? `${tset.title} – ${({ READING: "Reading", LISTENING: "Listening", WRITING: "Writing", SPEAKING: "Speaking", GENERAL: "Tự do" } as Record<string, string>)[sp.skill || "READING"]}` : "",
+        title: tset ? `${tset.title} – ${({ READING: "Reading", LISTENING: "Listening", WRITING: "Writing", SPEAKING: "Speaking", GENERAL: "Bài tập" } as Record<string, string>)[sp.skill || "READING"]}` : "",
         tags: sp.tag ? [sp.tag] : [], grammarIds: sp.grammar ? [sp.grammar] : [],
         exam: tset?.exam ?? (sp.skill === "GENERAL" ? "GENERAL" : "IELTS"), skill: sp.skill || "READING", kind: tset?.kind ?? "PRACTICE", questionType: "", timeLimit: null, instructions: "", tips: "", sampleAnswer: "",
         visibility: "PUBLIC", allowedUserIds: [], setId: tset?.id ?? null, isPlacement: false, published: true,

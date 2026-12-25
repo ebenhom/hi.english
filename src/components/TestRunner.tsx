@@ -11,6 +11,7 @@ import { AttachmentList } from "./FilePicker";
 import { useTimer, fmtTime } from "./Timer";
 import TtsPlayer from "./TtsPlayer";
 import SeekableAudio from "./SeekableAudio";
+import ExamAudio from "./ExamAudio";
 import ResumePrompt from "./ResumePrompt";
 import { useProgress, type Saved } from "./useProgress";
 import Confetti from "./Confetti";
@@ -30,9 +31,9 @@ export default function TestRunner({ test, loggedIn, saved }: { test: T; loggedI
     const d = prog.saved.data;
     const n = Object.values(d.answers ?? {}).filter(Boolean).length;
     return <ResumePrompt summary={`Đã trả lời ${n} câu${d.mode === "exam" ? ` · chế độ thi, đã dùng ${fmtTime(d.elapsed)}` : ""}`} updatedAt={prog.saved.updatedAt}
-      onResume={() => { setResume(d); setMode(d.mode); }} onRestart={() => prog.clear()} />;
+      onResume={() => { setResume(d); setMode(d.mode); }} onRestart={() => { prog.clear(); clearPlayed(test.id); }} />;
   }
-  if (!mode) return <ModePicker title={test.title} info={test.instructions} tips={test.tips} timeLimit={test.timeLimit} onPick={setMode} />;
+  if (!mode) return <ModePicker title={test.title} info={test.instructions} tips={test.tips} timeLimit={test.timeLimit} onPick={setMode} audio={test.skill === "LISTENING" || test.sections.some((s) => !!s.audioUrl)} />;
   return <Runner test={test} mode={mode} loggedIn={loggedIn} init={resume} prog={prog} />;
 }
 
@@ -72,6 +73,7 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
     setResult(r as Result);
     sfx(r.total && r.score / r.total >= 0.7 ? "finish" : "click");
     prog.clear();
+    clearPlayed(test.id);
     setBusy(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -131,13 +133,14 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
       {isListening && !sec.audioUrl && sec.passage && (
         <div className="card space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold"><Volume2 size={16} className="text-denim" />Máy đọc transcript <span className="font-normal text-denim">(part này chưa có file audio)</span></div>
-          <TtsPlayer key={sec.id} text={sec.passage} defaultAccent={sec.accent ?? "en-GB"} />
+          <TtsPlayer key={sec.id + (mode === "exam" && !result ? "x" : "")} text={sec.passage} defaultAccent={sec.accent ?? "en-GB"} exam={mode === "exam" && !result} playedKey={`hi-played:${test.id}:${sec.id}`} />
         </div>
       )}
       {sec.audioUrl && (
         <div className="card">
-          <SeekableAudio key={sec.audioUrl} src={sec.audioUrl} noDownload />
-          {mode === "exam" && !result && <p className="mt-1 text-xs text-denim">Chế độ thi: hãy chỉ nghe 1 lần như thi thật.</p>}
+          {mode === "exam" && !result
+            ? <ExamAudio key={sec.audioUrl} src={sec.audioUrl} playedKey={`hi-played:${test.id}:${sec.id}`} />
+            : <SeekableAudio key={sec.audioUrl} src={sec.audioUrl} noDownload />}
         </div>
       )}
       {(sec.files?.length || sec.links?.length) ? <div className="card"><AttachmentList files={sec.files} links={sec.links} /></div> : null}
@@ -213,4 +216,9 @@ function Runner({ test, mode, loggedIn, init, prog }: { test: T; mode: "practice
       )}
     </div>
   );
+}
+
+/** Xoá dấu "đã nghe" của chế độ thi để lần làm sau được nghe lại */
+function clearPlayed(testId: string) {
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith(`hi-played:${testId}:`)).forEach((k) => sessionStorage.removeItem(k)); } catch {}
 }

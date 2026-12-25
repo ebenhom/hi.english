@@ -23,7 +23,7 @@ export default async function Results() {
               <tr key={a.id}>
                 <td className="whitespace-nowrap">{a.createdAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
                 <td><Link href={`/results/${a.id}`} className="link">{a.test?.title ?? (a.grammarLesson ? `Ngữ pháp: ${a.grammarLesson.title}` : "Bài đã xóa")}</Link> {a.mode === "exam" && <span className="badge ml-1">Exam</span>}</td>
-                <td>{a.skill ? SKILL_LABEL[a.skill] : a.test ? "Tự do" : "Ngữ pháp"}</td>
+                <td>{a.skill ? SKILL_LABEL[a.skill] : a.test ? "Bài tập" : "Ngữ pháp"}</td>
                 <td>{a.total ? `${a.score}/${a.total}` : "–"}</td>
                 <td className="font-semibold">{a.band != null ? fmtBand(a.band) : a.grade != null ? `${a.grade}/10` : "–"}</td>
                 <td>{a.status === "SUBMITTED" ? <span className="badge bg-warn/20">Chờ chấm</span> : <span className="badge bg-ok/15 text-ok">Đã chấm</span>}</td>
